@@ -54,7 +54,7 @@ public actor CaptureStore {
     public nonisolated let root: URL
     private let fileManager = FileManager.default
     /// The app's capture log (CaptureCore can't see the app's `Log`).
-    private static let log = Logger(subsystem: "dev.marekkramar.SimpleCameraRemote", category: "capture")
+    private static let log = Logger(subsystem: "local.a6700remote.app", category: "capture")
 
     public init(root: URL) {
         self.root = root

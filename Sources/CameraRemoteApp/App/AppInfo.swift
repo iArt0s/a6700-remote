@@ -5,12 +5,12 @@ import AppKit
 enum AppInfo {
     static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
 
-    static let repositoryURL = URL(string: "https://github.com/MarecekW/simple-camera-remote")!
+    static let repositoryURL = URL(string: "https://github.com/iArt0s/a6700-remote")!
 
     /// The app's folder in Application Support: presets, and files rescued
     /// when a session folder can't take them.
     static let supportDirectory = URL.applicationSupportDirectory.appending(
-        path: "Simple Camera Remote", directoryHint: .isDirectory)
+        path: "A6700 Remote", directoryHint: .isDirectory)
 
     /// Whether this is the .app assembled by scripts/make-app.sh, rather
     /// than the bare executable `swift run` starts.

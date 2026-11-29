@@ -6,7 +6,7 @@
 #   ./scripts/make-app.sh          (release build)
 #   ./scripts/make-app.sh --debug  (debug build)
 #
-# Output:  build/Simple Camera Remote.app
+# Output:  build/A6700 Remote.app
 
 set -euo pipefail
 
@@ -17,15 +17,15 @@ fi
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD_ROOT="$REPO_ROOT/build"
-APP_NAME="Simple Camera Remote"
+APP_NAME="A6700 Remote"
 APP_DIR="$BUILD_ROOT/$APP_NAME.app"
 CONTENTS="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS/MacOS"
 RESOURCES_DIR="$CONTENTS/Resources"
 # The same identity as the bare executable's embedded Info.plist, so
 # settings (UserDefaults) carry over between `swift run` and the .app.
-BUNDLE_ID="dev.marekkramar.SimpleCameraRemote"
-EXE_NAME="SimpleCameraRemote"
+BUNDLE_ID="local.a6700remote.app"
+EXE_NAME="A6700Remote"
 # The version shown in About and recorded with every capture: the release
 # tag when given (APP_VERSION), else from git ("0.1.0-6-ga258ff3-dirty", or
 # "0.1.0" on an exact tag), else "dev".  A leading "v" is dropped.
@@ -79,6 +79,7 @@ cat > "$CONTENTS/Info.plist" <<EOF
     <key>CFBundleVersion</key>               <string>$APP_BUILD</string>
     <key>LSApplicationCategoryType</key>     <string>public.app-category.photography</string>
     <key>LSMinimumSystemVersion</key>        <string>14.0</string>
+    <key>NSBluetoothAlwaysUsageDescription</key> <string>Turns the camera on over Bluetooth.</string>
     <key>NSHighResolutionCapable</key>       <true/>
     <key>NSPrincipalClass</key>              <string>NSApplication</string>
 </dict>

@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A bare Swift Package executable has no bundle name, so AppKit would
         // title the menu bar "camera-remote-app"; set the real name before
         // NSApp builds it.
-        ProcessInfo.processInfo.processName = "Simple Camera Remote"
+        ProcessInfo.processInfo.processName = "A6700 Remote"
         super.init()
     }
 
@@ -27,7 +27,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // the terminal.  Harmless in the assembled .app.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
-        UpdateChecker.shared.startPeriodicChecks()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -37,12 +36,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// camera's dials are handed back, so the camera works on its own again.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard capture?.isCapturing == true || camera?.state == .connected else { return .terminateNow }
+        let recording = camera?.camera.flatMap { $0.isConnected && $0.isRecording ? $0 : nil }
+        if recording != nil, !Self.confirmsStopping() { return .terminateCancel }
         Task {
+            if let recording {
+                do {
+                    try await recording.setRecording(false)
+                } catch {
+                    // Handing the dials back could cut the clip: stay open.
+                    Self.reportNotStopped()
+                    sender.reply(toApplicationShouldTerminate: false)
+                    return
+                }
+            }
             await capture?.waitUntilIdle()
             await camera?.handBackDials()
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
+    }
+
+    private static func confirmsStopping() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "The camera is recording."
+        alert.informativeText = "Stop recording and quit?"
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Stop and Quit")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    private static func reportNotStopped() {
+        let alert = NSAlert()
+        alert.messageText = "The camera didn't confirm that it stopped recording."
+        alert.informativeText = "Stop it on the camera, then quit again."
+        alert.runModal()
     }
 }
 
@@ -60,6 +87,9 @@ struct CameraRemoteApp: App {
     @State private var review: ReviewModel
     @State private var shortcutBindings: ShortcutBindings
     @State private var presets: PresetModel
+    @State private var movie: MovieModel
+    @State private var waker: CameraWaker
+    @State private var clips: ClipsModel
 
     init() {
         let messages = MessageLog()
@@ -78,6 +108,9 @@ struct CameraRemoteApp: App {
         capture.isShutterInUse = { controls.isUsingShutter }
         capture.isRecallingPreset = { presets.isApplying }
         _presets = State(initialValue: presets)
+        _clips = State(initialValue: ClipsModel(cameraModel: camera, capture: capture))
+        _waker = State(initialValue: CameraWaker { camera.state != .noCamera })
+        _movie = State(initialValue: MovieModel(cameraModel: camera, messages: messages))
         let review = ReviewModel()
         let liveView = LiveViewModel()
         _liveView = State(initialValue: liveView)
@@ -91,10 +124,11 @@ struct CameraRemoteApp: App {
     }
 
     var body: some Scene {
-        Window("Simple Camera Remote", id: "main") {
+        Window("A6700 Remote", id: "main") {
             ContentView(
                 camera: camera, liveView: liveView, capture: capture, settings: settings, messages: messages,
-                controls: controls, zoomPositions: zoomPositions, review: review, presets: presetContext
+                controls: controls, zoomPositions: zoomPositions, review: review, presets: presetContext, movie: movie,
+                waker: waker, clips: clips
             )
             .frame(minWidth: Layout.minimumWindowSize.width, minHeight: Layout.minimumWindowSize.height)
             .onAppear {
@@ -108,6 +142,9 @@ struct CameraRemoteApp: App {
             CommandMenu("Presets") {
                 PresetMenuItems(context: presetContext, showsShortcuts: true)
             }
+        }
+        Window("Clips on the Card", id: ClipsView.windowID) {
+            ClipsView(model: clips)
         }
         Settings {
             SettingsView(settings: settings, shortcuts: shortcutBindings)

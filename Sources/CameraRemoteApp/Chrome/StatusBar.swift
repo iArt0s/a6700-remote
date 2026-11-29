@@ -8,7 +8,9 @@ import SwiftUI
 struct StatusBar: View {
     let model: CameraModel
     let presets: PresetContext
+    let clips: ClipsModel
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         HStack(spacing: 16) {
@@ -20,6 +22,19 @@ struct StatusBar: View {
             Spacer()
             // Close to the gear: both set the app up, apart from the facts.
             HStack(spacing: 4) {
+                if let camera = model.camera, model.state == .connected {
+                    Button {
+                        model.turnOff()
+                    } label: {
+                        Label("Turn Off", systemImage: "power")
+                    }
+                    .disabled(
+                        !camera.canPowerOff || model.isTurningOff || presets.capture.isCapturing || clips.isBusy
+                            || presets.presets.isApplying)
+                    .help("Turns the camera off; Turn On wakes it over Bluetooth. Leave its power switch ON.")
+                }
+                Button("Clips…") { openWindow(id: ClipsView.windowID) }
+                    .help("Choose clips on the card to download")
                 PresetButton(context: presets)
                 settingsButton
             }
@@ -40,19 +55,9 @@ struct StatusBar: View {
                 .foregroundStyle(Theme.textSecondary)
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
-                .overlay(alignment: .topTrailing) {
-                    // A newer release: the details are in Settings → About.
-                    if UpdateChecker.shared.availableUpdate != nil {
-                        Circle()
-                            .fill(Theme.failure)
-                            .frame(width: 6, height: 6)
-                            .offset(x: -5, y: 6)
-                            .allowsHitTesting(false)
-                    }
-                }
         }
         .buttonStyle(.plain)
-        .help(UpdateChecker.shared.availableUpdate == nil ? "Settings (⌘,)" : "Settings (⌘,) — an update is available")
+        .help("Settings (⌘,)")
         .accessibilityLabel("Settings")
     }
 

@@ -46,7 +46,8 @@ final class PresetModel {
     /// the exposure mode before the values it owns, white balance before
     /// kelvin, the focus mode before the area.
     static let cameraSettings: [(code: SonyPropertyCode, name: String)] = [
-        (.exposureProgramMode, "Exposure mode"), (.fNumber, "Aperture"), (.shutterSpeed, "Shutter"),
+        (.exposureProgramMode, "Exposure mode"), (.movieFormat, "Video format"),
+        (.movieFrameRate, "Video frame rate"), (.movieQuality, "Video quality"), (.fNumber, "Aperture"), (.shutterSpeed, "Shutter"),
         (.isoSensitivity, "ISO"), (.exposureCompensation, "EV comp"), (.whiteBalance, "White balance"),
         (.colorTemperature, "Kelvin"), (.dynamicRangeOptimizer, "DRO"),
         (.lensCompensationShading, "Shading compensation"),
@@ -55,6 +56,7 @@ final class PresetModel {
         (.aspectRatio, "Aspect ratio"), (.jpegQuality, "JPEG quality"), (.rawCompression, "RAW compression"),
         (.focusMode, "Focus mode"), (.focusArea, "Focus area"),
     ]
+    private static let movieSettings: Set<SonyPropertyCode> = [.movieFormat, .movieFrameRate, .movieQuality]
     private static let cameraSettingCodes = cameraSettings.map(\.code.rawValue)
 
     init(
@@ -110,7 +112,7 @@ final class PresetModel {
         _ preset: Preset, cameraModel: CameraModel, camera: SonyCamera, liveView: LiveViewModel,
         controls: CameraControls
     ) async {
-        guard !isApplying else { return }
+        guard !isApplying, !camera.isRecording else { return }
         guard !controls.isExposureLocked else {
             messages.post(.warning, "Unlock the exposure to recall a preset.")
             return
@@ -251,7 +253,9 @@ final class PresetModel {
         let settings = cameraSettings.compactMap { code, _ -> Preset.CameraSetting? in
             guard let descriptor = camera.properties[code], let value = Preset.Value(descriptor.currentValue),
                 code == .exposureProgramMode || (descriptor.isWritable && descriptor.availability == .enabled),
-                code != .colorTemperature || isKelvin
+                code != .colorTemperature || isKelvin,
+                // A photo preset leaves the video settings alone.
+                camera.isMovieMode || !movieSettings.contains(code)
             else { return nil }
             return Preset.CameraSetting(
                 code: code.rawValue, value: value,

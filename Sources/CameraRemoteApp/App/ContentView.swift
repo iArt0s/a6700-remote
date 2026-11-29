@@ -14,12 +14,15 @@ struct ContentView: View {
     let zoomPositions: ZoomPositions
     let review: ReviewModel
     let presets: PresetContext
+    let movie: MovieModel
+    let waker: CameraWaker
+    let clips: ClipsModel
 
     @AppStorage(WelcomeView.shownKey) private var welcomeShown = false
 
     var body: some View {
         VStack(spacing: 0) {
-            StatusBar(model: camera, presets: presets)
+            StatusBar(model: camera, presets: presets, clips: clips)
             if let sonyCamera = camera.camera, camera.state == .connected {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
@@ -47,10 +50,11 @@ struct ContentView: View {
                     }
                     Inspector(
                         camera: sonyCamera, capture: capture, settings: settings, liveView: liveView,
-                        controls: controls, zoomPositions: zoomPositions, cameraModel: camera, review: review)
+                        controls: controls, zoomPositions: zoomPositions, cameraModel: camera, review: review,
+                        movie: movie)
                 }
             } else {
-                ConnectionView(model: camera)
+                ConnectionView(model: camera, waker: waker)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             MessageBar(capture: capture, messages: messages)
@@ -78,6 +82,7 @@ func endTextEditing() {
 /// What the main area shows while there's no connected camera: how to get one.
 private struct ConnectionView: View {
     let model: CameraModel
+    let waker: CameraWaker
 
     var body: some View {
         VStack(spacing: 12) {
@@ -93,6 +98,20 @@ private struct ConnectionView: View {
                 Text("If the camera doesn't ask, set Setup › USB › USB Connection Mode to PC Remote in its menu.")
                     .font(.callout)
                     .foregroundStyle(Theme.textSecondary)
+                Button {
+                    waker.turnOn()
+                } label: {
+                    Label("Turn On Camera", systemImage: "power")
+                }
+                .controlSize(.large)
+                .disabled(waker.isBusy)
+                .padding(.top, 8)
+                .help("Wakes the camera over Bluetooth; pair it with this Mac once")
+                if waker.isBusy { ProgressView().controlSize(.small) }
+                if let message = waker.message {
+                    Text(message).foregroundStyle(Theme.textSecondary).frame(maxWidth: 480)
+                        .multilineTextAlignment(.center)
+                }
             case .connecting:
                 ProgressView()
                 Text("Connecting to \(model.camera?.name ?? "the camera")…")

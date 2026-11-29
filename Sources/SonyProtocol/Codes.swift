@@ -32,6 +32,11 @@ public struct PTPOperationCode: PTPCode {
     public static let setExtDevicePropValue = Self(rawValue: 0x9205)
     public static let controlDevice = Self(rawValue: 0x9207)
     public static let getAllExtDevicePropInfo = Self(rawValue: 0x9209)
+    // The card's contents, read only (docs/superpowers/specs).
+    public static let getCapturedDateList = Self(rawValue: 0x923B)
+    public static let getContentsInfoList = Self(rawValue: 0x923C)
+    public static let getContentsData = Self(rawValue: 0x923D)
+    public static let getContentsCompressed = Self(rawValue: 0x923E)
 
     public static let names: [Self: String] = [
         .openSession: "OpenSession",
@@ -145,6 +150,12 @@ public struct SonyPropertyCode: PTPCode {
     public static let liveViewStatus = Self(rawValue: 0xD221)
     /// Whether live view shows the exposure settings' effect: read only.
     public static let liveViewSettingEffect = Self(rawValue: 0xD231)
+    // Movie
+    public static let overheating = Self(rawValue: 0xD251)
+    public static let movieRecordingState = Self(rawValue: 0xD21D)
+    public static let movieFormat = Self(rawValue: 0xD241)
+    public static let movieQuality = Self(rawValue: 0xD242)
+    public static let movieFrameRate = Self(rawValue: 0xD286)
     // Zoom
     public static let focalLength = Self(rawValue: 0xD00B)
     public static let zoomSetting = Self(rawValue: 0xD25F)
@@ -191,6 +202,10 @@ public struct SonyPropertyCode: PTPCode {
         .liveViewQuality: "LiveViewQuality",
         .liveViewStatus: "LiveViewStatus",
         .liveViewSettingEffect: "LiveViewSettingEffect",
+        .movieRecordingState: "MovieRecordingState",
+        .movieFormat: "MovieFormat",
+        .movieQuality: "MovieQuality",
+        .movieFrameRate: "MovieFrameRate",
         .focalLength: "FocalLength",
         .zoomSetting: "ZoomSetting",
         .zoomOperationEnabled: "ZoomOperationEnabled",
@@ -215,6 +230,8 @@ public struct SonyControlCode: PTPCode {
 
     public static let shutterHalfPress = Self(rawValue: 0xD2C1)
     public static let shutterFullPress = Self(rawValue: 0xD2C2)
+    public static let powerOff = Self(rawValue: 0xD301)
+    public static let movieRecord = Self(rawValue: 0xD2C8)
     public static let manualFocusStep = Self(rawValue: 0xD2D1)
     public static let afAreaPosition = Self(rawValue: 0xD2DC)
     public static let zoomOperation = Self(rawValue: 0xD2DD)
@@ -225,6 +242,8 @@ public struct SonyControlCode: PTPCode {
     public static let names: [Self: String] = [
         .shutterHalfPress: "ShutterHalfPress",
         .shutterFullPress: "ShutterFullPress",
+        .powerOff: "PowerOff",
+        .movieRecord: "MovieRecord",
         .manualFocusStep: "ManualFocusStep",
         .afAreaPosition: "AFAreaPosition",
         .zoomOperation: "ZoomOperation",

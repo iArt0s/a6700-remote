@@ -110,7 +110,7 @@ final class AppSettings {
         simpleNaming = defaults.string(forKey: Keys.simpleNaming).flatMap(SimpleNaming.init(rawValue:)) ?? .template
         rootFolder =
             defaults.string(forKey: Keys.rootFolder).map { URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? URL.picturesDirectory.appending(path: "Simple Camera Remote", directoryHint: .isDirectory)
+            ?? URL.picturesDirectory.appending(path: "A6700 Remote", directoryHint: .isDirectory)
         sampleTemplate =
             defaults.string(forKey: Keys.sampleTemplate).flatMap { try? FileNameTemplate($0, mode: .sampleWorkflow) }
             ?? .standardSample

@@ -16,7 +16,7 @@ struct PresetContext {
     }
 
     var canRecall: Bool {
-        camera != nil && !presets.isApplying && !capture.isCapturing
+        camera != nil && !presets.isApplying && !capture.isCapturing && camera?.isRecording != true
     }
 
     /// Saving mid-recall would keep a half-applied setup.

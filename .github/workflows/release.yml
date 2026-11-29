@@ -1,5 +1,5 @@
-# Build Simple Camera Remote on macOS and publish a GitHub release with
-# simple-camera-remote.app.zip attached.  Tags containing "beta" become
+# Build A6700 Remote on macOS and publish a GitHub release with
+# a6700-remote.app.zip attached.  Tags containing "beta" become
 # pre-releases; any other tag becomes a regular release marked Latest.
 #
 # How to release:
@@ -10,7 +10,7 @@
 # The tag is the only place the version lives; make-app.sh takes it from
 # APP_VERSION here and from `git describe` for local builds.
 #
-# Download: repo → Releases → simple-camera-remote.app.zip
+# Download: repo → Releases → a6700-remote.app.zip
 
 name: Release
 
@@ -91,8 +91,8 @@ jobs:
       - name: Compute checksum
         id: checksum
         run: |
-          SHA=$(shasum -a 256 "build/simple-camera-remote.app.zip" | awk '{print $1}')
-          SIZE=$(stat -f '%z' "build/simple-camera-remote.app.zip")
+          SHA=$(shasum -a 256 "build/a6700-remote.app.zip" | awk '{print $1}')
+          SIZE=$(stat -f '%z' "build/a6700-remote.app.zip")
           echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
           echo "size_kb=$((SIZE / 1024))" >> "$GITHUB_OUTPUT"
 
@@ -101,20 +101,20 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           target_commitish: ${{ steps.version.outputs.commit }}
-          name: Simple Camera Remote ${{ steps.version.outputs.tag }}
+          name: A6700 Remote ${{ steps.version.outputs.tag }}
           prerelease: ${{ contains(steps.version.outputs.tag, 'beta') }}
           make_latest: ${{ !contains(steps.version.outputs.tag, 'beta') }}
           generate_release_notes: true
-          files: build/simple-camera-remote.app.zip
+          files: build/a6700-remote.app.zip
           body: |
             ## Install (macOS 14+, Apple Silicon)
 
-            1. Download **`simple-camera-remote.app.zip`** below.
-            2. Unzip and drag **Simple Camera Remote.app** to `/Applications`.
+            1. Download **`a6700-remote.app.zip`** below.
+            2. Unzip and drag **A6700 Remote.app** to `/Applications`.
             3. **First launch only:** macOS blocks the app because it isn't signed with a paid Apple Developer ID.
                Open the app and close the warning, then go to **System Settings › Privacy & Security**, click
                **Open Anyway** and confirm. macOS won't ask again.
-               Or, in Terminal: `xattr -dr com.apple.quarantine "/Applications/Simple Camera Remote.app"`
+               Or, in Terminal: `xattr -dr com.apple.quarantine "/Applications/A6700 Remote.app"`
             4. Turn the camera on, connect it to the Mac over USB, and choose **Remote Shoot (PC Remote)** on the camera.
 
             ### Cameras

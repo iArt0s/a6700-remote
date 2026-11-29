@@ -331,6 +331,7 @@ final class CaptureModel {
     /// capture can be taken.
     var shutterBlock: ShutterBlock? {
         guard let sonyCamera = camera.camera, camera.state == .connected else { return .notConnected }
+        if sonyCamera.isMovieMode || sonyCamera.isRecording { return .movieMode }
         if isCapturing { return .capturing }
         if isShutterInUse() { return .focusing }
         if isRecallingPreset() { return .recallingPreset }

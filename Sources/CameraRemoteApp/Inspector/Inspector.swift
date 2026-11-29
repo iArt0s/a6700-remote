@@ -13,9 +13,11 @@ struct Inspector: View {
     let zoomPositions: ZoomPositions
     let cameraModel: CameraModel
     let review: ReviewModel
+    let movie: MovieModel
 
     private var advisories: [Advisory] {
-        CameraSettingFormat.advisories(
+        // They're about stills.
+        camera.isMovieMode ? [] : CameraSettingFormat.advisories(
             from: camera.properties, mainsFrequency: settings.mainsFrequency, shootingType: settings.shootingType,
             firstCapture: capture.firstCaptureSettings)
     }
@@ -30,24 +32,38 @@ struct Inspector: View {
                     .padding(Layout.inspectorPadding)
                 Theme.divider.frame(height: 1)
             }
+            ModeSwitch(camera: camera, movie: movie, capture: capture)
             ScrollView {
                 VStack(spacing: 0) {
-                    SessionSection(capture: capture, settings: settings)
+                    if camera.isMovieMode {
+                        MovieSection(camera: camera, controls: controls)
+                    } else {
+                        SessionSection(capture: capture, settings: settings)
+                    }
                     ZoomSection(
                         camera: camera, controls: controls, positions: zoomPositions, capture: capture,
                         advisories: advisories)
-                    ScaleSection(camera: camera, settings: settings, capture: capture)
+                    if !camera.isMovieMode { ScaleSection(camera: camera, settings: settings, capture: capture) }
                     ExposureSection(
                         camera: camera, controls: controls, cameraModel: cameraModel, advisories: advisories)
                     WhiteBalanceFocusSection(camera: camera, controls: controls, advisories: advisories)
-                    ImageSection(camera: camera, controls: controls, advisories: advisories)
-                    OutputSection(settings: settings, capture: capture)
+                    if !camera.isMovieMode {
+                        ImageSection(camera: camera, controls: controls, advisories: advisories)
+                        OutputSection(settings: settings, capture: capture)
+                    }
                 }
             }
             .scrollIndicators(.automatic)
-            ShootPanel(camera: camera, capture: capture, liveView: liveView, controls: controls)
+            if camera.isMovieMode || camera.isRecording {
+                RecordPanel(camera: camera, movie: movie, controls: controls)
+            } else {
+                ShootPanel(camera: camera, capture: capture, liveView: liveView, controls: controls)
+            }
         }
         .frame(width: Layout.inspectorWidth)
+        .onChange(of: camera.isRecording, initial: true) { old, new in
+            movie.recordingChanged(to: new, wasKnown: old != new)
+        }
         .background(Theme.panel.onTapGesture(perform: endTextEditing))
         .overlay(alignment: .leading) { Theme.divider.frame(width: 1) }
     }

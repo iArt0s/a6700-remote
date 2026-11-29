@@ -18,7 +18,7 @@ struct WelcomeView: View {
                     .accessibilityHidden(true)
             }
             VStack(spacing: 4) {
-                Text("Welcome to Simple Camera Remote")
+                Text("Welcome to A6700 Remote")
                     .font(.title2.weight(.semibold))
                 Text("Shoot with your Sony camera from your Mac.")
                     .foregroundStyle(Theme.textSecondary)

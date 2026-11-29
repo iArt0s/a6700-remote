@@ -17,6 +17,7 @@ struct ExposureSection: View {
 
     private static let modes = [ExposureMode.programAuto, .aperturePriority, .shutterPriority, .manual]
         .map { PTPValue.unsigned($0.rawValue) }
+    private static let movieModes = ExposureMode.movieModes.map { PTPValue.unsigned($0.rawValue) }
 
     var body: some View {
         InspectorSection(
@@ -31,14 +32,18 @@ struct ExposureSection: View {
                     label: "Exposure set by", selection: $cameraModel.exposureControl,
                     options: [(.app, "App"), (.cameraDials, "Camera dials")]
                 )
-                .disabled(controls.isCapturing())
+                .disabled(controls.isCapturing() || camera.isRecording)
                 .help(
                     "App: the camera's mode dial and wheels are locked while connected (given back when the app quits). "
                         + "Camera dials: set exposure on the camera; the app shows it.")
             }
             CameraSegmentedPicker(
-                label: "Mode", code: .exposureProgramMode, camera: camera, controls: controls, values: Self.modes,
-                fallback: ("Set M", .unsigned(ExposureMode.manual.rawValue)),
+                label: "Mode", code: .exposureProgramMode, camera: camera, controls: controls,
+                values: camera.isMovieMode ? Self.movieModes : Self.modes,
+                fallback: (
+                    "Set M",
+                    .unsigned((camera.isMovieMode ? ExposureMode.movieManual : ExposureMode.manual).rawValue)
+                ),
                 advisory: advisories.message(for: .exposureMode))
             CameraValueStepper(
                 label: "Aperture", code: .fNumber, camera: camera, controls: controls, shortcut: "F / ⇧F",

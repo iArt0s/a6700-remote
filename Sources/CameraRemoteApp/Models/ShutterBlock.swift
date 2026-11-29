@@ -1,6 +1,7 @@
 /// Why the shutter can't fire, and what fixes it.
 enum ShutterBlock: Equatable {
     case notConnected
+    case movieMode
     case capturing
     case focusing
     case recallingPreset
@@ -19,6 +20,7 @@ enum ShutterBlock: Equatable {
     var message: String {
         switch self {
         case .notConnected: "The camera isn't connected."
+        case .movieMode: "Switch to Photo to take pictures."
         case .capturing: "Capturing…"
         case .focusing: "Focusing…"
         case .recallingPreset: "Recalling preset…"
@@ -37,7 +39,7 @@ enum ShutterBlock: Equatable {
         switch self {
         case .openFailed, .unconfirmedName, .missingName: .enterName
         case .settingIssue(_, let isFixable): isFixable ? .fixSettings : nil
-        case .notConnected, .capturing, .focusing, .recallingPreset, .openingSession, .missingGrade, .cardFull,
+        case .notConnected, .movieMode, .capturing, .focusing, .recallingPreset, .openingSession, .missingGrade, .cardFull,
             .diskFull:
             nil
         }

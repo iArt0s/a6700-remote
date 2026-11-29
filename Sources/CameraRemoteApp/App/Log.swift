@@ -2,7 +2,7 @@ import OSLog
 
 /// The app's log categories; view them in Console.app by subsystem.
 enum Log {
-    private static let subsystem = "dev.marekkramar.SimpleCameraRemote"
+    private static let subsystem = "local.a6700remote.app"
 
     /// Connecting, the camera session, protocol errors.
     static let ptp = Logger(subsystem: subsystem, category: "ptp")

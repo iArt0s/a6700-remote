@@ -53,7 +53,7 @@ struct CameraCommands: Commands {
                 Text("App (Camera Dials Locked)").tag(CameraModel.ExposureControl.app)
                 Text("Camera Dials").tag(CameraModel.ExposureControl.cameraDials)
             }
-            .disabled(capture.isCapturing)
+            .disabled(capture.isCapturing || connectedCamera?.isRecording == true)
             Divider()
             // Not mid-capture or while a connection is being made.
             Button("Reconnect") { camera.reconnect() }

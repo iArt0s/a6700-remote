@@ -60,7 +60,7 @@ struct MessageBar: View {
         if capture.isCapturing { return .capturing }
         let entry = messages.current
         if let entry, entry.id != staleEntry { return .message(entry) }
-        if let block = capture.shutterBlock { return .blocked(block) }
+        if let block = capture.shutterBlock, block != .movieMode { return .blocked(block) }
         // Problems stay until dismissed; good news fades.
         if let entry, entry.kind == .failure || entry.kind == .warning { return .message(entry) }
         return .ready

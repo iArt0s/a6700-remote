@@ -63,10 +63,10 @@ struct CameraValueTests {
         #expect(ExposureMode(rawValue: 0x5_8099).description == "0x58099")
     }
 
-    @Test func offersStillModesOnly() {
+    @Test func offersStillAndMovieModes() {
         #expect(ExposureMode.manual.isOffered)
         #expect(ExposureMode(rawValue: 0x5_8011).isOffered)
-        #expect(!ExposureMode(rawValue: 0x7_8050).isOffered)  // movie P
+        #expect(ExposureMode(rawValue: 0x7_8050).isOffered)  // movie P
         #expect(!ExposureMode(rawValue: 0x9_805D).isOffered)  // S&Q AUTO
         #expect(!ExposureMode(rawValue: 0xC_8093).isOffered)  // interval movie P
     }

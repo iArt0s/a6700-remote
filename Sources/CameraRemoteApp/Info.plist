@@ -6,7 +6,8 @@
      The .app assembled by scripts/make-app.sh gets its own Info.plist. -->
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key>   <string>dev.marekkramar.SimpleCameraRemote</string>
-    <key>CFBundleName</key>         <string>Simple Camera Remote</string>
+    <key>CFBundleIdentifier</key>   <string>local.a6700remote.app</string>
+    <key>CFBundleName</key>         <string>A6700 Remote</string>
+    <key>NSBluetoothAlwaysUsageDescription</key> <string>Turns the camera on over Bluetooth.</string>
 </dict>
 </plist>

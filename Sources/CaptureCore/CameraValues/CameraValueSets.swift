@@ -33,9 +33,14 @@ public struct ExposureMode: CameraValueSet {
     public static let shutterPriority = Self(rawValue: 0x3_0004)
     public static let intelligentAuto = Self(rawValue: 0x4_8000)
 
+    public static let movieManual = Self(rawValue: 0x7_8053)
+    public static let movieModes = [0x7_8050, 0x7_8051, 0x7_8052, 0x7_8053].map { Self(rawValue: $0) }
+
     // Names from docs/PROPERTY_VALUES.md (libgphoto2, checked against the
     // A6700's list).
     public static let labels: [(value: Self, label: String)] = [
+        (Self(rawValue: 0x7_8050), "P"), (Self(rawValue: 0x7_8051), "A"), (Self(rawValue: 0x7_8052), "S"),
+        (.movieManual, "M"), (Self(rawValue: 0x7_8054), "AUTO"),
         (.intelligentAuto, "AUTO"), (.programAuto, "P"), (.aperturePriority, "A"), (.shutterPriority, "S"),
         (.manual, "M"), (Self(rawValue: 0x0_0007), "SCN: Portrait"), (Self(rawValue: 0x5_8011), "SCN: Sports Action"),
         (Self(rawValue: 0x5_8012), "SCN: Sunset"), (Self(rawValue: 0x5_8013), "SCN: Night Scene"),
@@ -43,9 +48,9 @@ public struct ExposureMode: CameraValueSet {
         (Self(rawValue: 0x5_8017), "SCN: Night Portrait"),
     ]
 
-    /// Bits 16–19 are the mode's category; 7–C are movie, S&Q and interval
-    /// movie modes, which a stills app doesn't offer.
-    public var isOffered: Bool { !(0x7...0xC).contains((rawValue >> 16) & 0xF) }
+    /// Bits 16–19 are the mode's category; 7 is movie; 8–C are S&Q and
+    /// interval movie modes, which the app doesn't offer.
+    public var isOffered: Bool { !(0x8...0xC).contains((rawValue >> 16) & 0xF) }
 }
 
 /// Focus mode, `0x500A`.

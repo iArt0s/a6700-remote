@@ -52,6 +52,8 @@ public final class SonyCamera {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var monitoringTasks: [Task<Void, Never>] = []
     @ObservationIgnored private var isRefreshing = false
+    /// How long to wait before each retry when the card is busy.
+    @ObservationIgnored var contentsBusyPauses: [Duration] = [.milliseconds(300), .milliseconds(700), .seconds(1.5), .seconds(3)]
     /// Callers waiting for the read after the running one.
     @ObservationIgnored private var refreshWaiters: [CheckedContinuation<Void, any Error>] = []
 

@@ -5,7 +5,7 @@
      bundle identity. -->
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key>   <string>dev.marekkramar.SimpleCameraRemote.cli</string>
+    <key>CFBundleIdentifier</key>   <string>local.a6700remote.cli</string>
     <key>CFBundleName</key>         <string>camera-remote-cli</string>
 </dict>
 </plist>

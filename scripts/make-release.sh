@@ -4,13 +4,13 @@
 #
 #   ./scripts/make-release.sh
 #
-# Output:  build/simple-camera-remote.app.zip, with its size and SHA-256.
+# Output:  build/a6700-remote.app.zip, with its size and SHA-256.
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP_PATH="$REPO_ROOT/build/Simple Camera Remote.app"
-ZIP_PATH="$REPO_ROOT/build/simple-camera-remote.app.zip"
+APP_PATH="$REPO_ROOT/build/A6700 Remote.app"
+ZIP_PATH="$REPO_ROOT/build/a6700-remote.app.zip"
 
 "$REPO_ROOT/scripts/make-app.sh"
 

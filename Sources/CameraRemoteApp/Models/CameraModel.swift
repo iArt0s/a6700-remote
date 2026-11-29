@@ -93,6 +93,29 @@ final class CameraModel {
         }
     }
 
+    /// Set while the camera is being turned off.
+    private(set) var isTurningOff = false
+
+    /// Turns the camera off by command; it wakes again over Bluetooth.
+    func turnOff() {
+        guard let camera, camera.isConnected, camera.canPowerOff, !isTurningOff else { return }
+        isTurningOff = true
+        Task {
+            defer { isTurningOff = false }
+            do {
+                try await camera.powerOff()
+                Log.ptp.notice("turned off by command")
+                try? await Task.sleep(for: .seconds(8))
+                if self.camera === camera, camera.isConnected {
+                    messages.post(.warning, "The camera didn't turn off.")
+                }
+            } catch {
+                messages.post(.failure, "The camera wasn't turned off.")
+                Log.ptp.error("turning off failed: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
     /// Tries again with the attached camera, e.g. after a failure.
     func reconnect() {
         guard let camera else { return }
@@ -105,7 +128,12 @@ final class CameraModel {
 
     private func camerasChanged() {
         if let device, !browser.cameras.contains(where: { $0 === device }) {
-            Log.ptp.info("camera detached")
+            let state = { (code: SonyPropertyCode) in self.camera?.properties[code]?.currentValue.integerValue ?? -1 }
+            Log.ptp.error(
+                "camera detached: recording \(state(.movieRecordingState), privacy: .public), overheating \(state(.overheating), privacy: .public), battery \(state(.batteryRemaining), privacy: .public)")
+            if camera?.isRecording == true {
+                messages.post(.failure, "The camera disappeared while recording. Check it: the clip may be incomplete.")
+            }
             camera?.disconnect()
             camera = nil
             self.device = nil

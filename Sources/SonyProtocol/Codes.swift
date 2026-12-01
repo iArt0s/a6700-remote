@@ -37,6 +37,8 @@ public struct PTPOperationCode: PTPCode {
     public static let getContentsInfoList = Self(rawValue: 0x923C)
     public static let getContentsData = Self(rawValue: 0x923D)
     public static let getContentsCompressed = Self(rawValue: 0x923E)
+    /// The camera's own screen as a PNG. Only ever send it while `osdImageMode` reads 1.
+    public static let getOSDImage = Self(rawValue: 0x9238)
 
     public static let names: [Self: String] = [
         .openSession: "OpenSession",
@@ -165,6 +167,26 @@ public struct SonyPropertyCode: PTPCode {
     public static let zoomPositionSetting = Self(rawValue: 0xE040)
     public static let zoomPositionCurrentValue = Self(rawValue: 0xE041)
     // Status
+    public static let osdImageMode = Self(rawValue: 0xD207)
+    public static let remoteKeys = Self(rawValue: 0xD208)
+    /// 1 when the camera takes the next remote key.
+    public static let remoteKeyReady = Self(rawValue: 0xD20C)
+    /// The dials `remoteDial` turns now.
+    public static let remoteDials = Self(rawValue: 0xD20A)
+    /// 1 while `remoteTouch` is taken.
+    public static let remoteTouchUsable = Self(rawValue: 0xD284)
+    public static let subjectRecognition = Self(rawValue: 0xD157)
+    public static let recognitionTarget = Self(rawValue: 0xD158)
+    public static let softSkinEffect = Self(rawValue: 0xD178)
+    public static let touchFunction = Self(rawValue: 0xD283)
+    public static let movieSelfTimer = Self(rawValue: 0xD29C)
+    public static let movieSelfTimerSeconds = Self(rawValue: 0xD29D)
+    public static let movieSelfTimerContinuous = Self(rawValue: 0xD29F)
+    public static let creativeLook = Self(rawValue: 0xD0FA)
+    public static let pictureProfile = Self(rawValue: 0xD23F)
+    /// Embed LUT File: available only while Log Shooting is on.
+    public static let embedLUTFile = Self(rawValue: 0xD196)
+
     public static let batteryRemaining = Self(rawValue: 0xD218)
     public static let usbPowerSupply = Self(rawValue: 0xD150)
     public static let mediaSlot1Status = Self(rawValue: 0xD248)
@@ -231,6 +253,12 @@ public struct SonyControlCode: PTPCode {
     public static let shutterHalfPress = Self(rawValue: 0xD2C1)
     public static let shutterFullPress = Self(rawValue: 0xD2C2)
     public static let powerOff = Self(rawValue: 0xD301)
+    /// The body's buttons: key << 16 | button state, as UINT32.
+    public static let remoteKey = Self(rawValue: 0xD309)
+    /// dial << 16 | steps (INT16), as INT32; positive is clockwise.
+    public static let remoteDial = Self(rawValue: 0xD30B)
+    /// x << 16 | y on a 640 × 480 grid, as UINT32.
+    public static let remoteTouch = Self(rawValue: 0xD2E4)
     public static let movieRecord = Self(rawValue: 0xD2C8)
     public static let manualFocusStep = Self(rawValue: 0xD2D1)
     public static let afAreaPosition = Self(rawValue: 0xD2DC)

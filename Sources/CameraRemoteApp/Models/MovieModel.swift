@@ -19,7 +19,13 @@ final class MovieModel {
     @ObservationIgnored private var lastPhotoMode = ExposureMode.manual.rawValue
     @ObservationIgnored private var lastMovieMode = ExposureMode.movieManual.rawValue
 
-    init(cameraModel: CameraModel, messages: MessageLog) {
+    /// The menu window drives the same buttons.
+    @ObservationIgnored var isMenuOpen: () -> Bool = { false }
+
+    let mic: MicModel
+
+    init(cameraModel: CameraModel, messages: MessageLog, mic: MicModel) {
+        self.mic = mic
         self.cameraModel = cameraModel
         self.messages = messages
     }
@@ -39,7 +45,28 @@ final class MovieModel {
     func toggleRecording(on camera: SonyCamera) {
         let start = !camera.isRecording
         run(start ? "The camera didn't confirm that it's recording." : "The camera didn't confirm that it stopped.") {
-            try await camera.setRecording(start)
+            // First, so the sound is there from the video's first frame.
+            if start { await self.mic.start() }
+            do {
+                try await camera.setRecording(start)
+            } catch {
+                if start, !camera.isRecording { await self.mic.stop() }
+                throw error
+            }
+        }
+    }
+
+    /// Log Shooting has no property of its own, so this walks the camera's menu.
+    func setLogShooting(_ isOn: Bool, on camera: SonyCamera) {
+        guard !isMenuOpen() else {
+            messages.post(.warning, "Close the Camera Menu window first.")
+            return
+        }
+        run("Log wasn't switched. Check the camera's screen: its menu may be open.") {
+            let reader = MenuReader()
+            // Before any key is pressed: the first recognition can take long.
+            await reader.warmUp()
+            try await camera.setLogShooting(isOn) { try await reader.read($0) }
         }
     }
 
@@ -48,6 +75,19 @@ final class MovieModel {
     func recordingChanged(to isRecording: Bool, wasKnown: Bool) {
         startedAt = isRecording && wasKnown ? .now : nil
         Log.ptp.notice("camera recording: \(isRecording, privacy: .public)")
+    }
+
+    /// The microphone follows the camera, also when recording is started or
+    /// stopped on it.  Losing the camera ends the file: whether it still
+    /// records isn't known then.
+    func micFollows(_ isRecording: Bool) {
+        Task {
+            if isRecording {
+                await mic.start()
+            } else {
+                await mic.stop()
+            }
+        }
     }
 
     private func run(_ failure: String, _ work: @escaping @MainActor () async throws -> Void) {

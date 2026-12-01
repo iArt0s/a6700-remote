@@ -51,6 +51,25 @@ public struct ExposureMode: CameraValueSet {
     /// Bits 16–19 are the mode's category; 7 is movie; 8–C are S&Q and
     /// interval movie modes, which the app doesn't offer.
     public var isOffered: Bool { !(0x8...0xC).contains((rawValue >> 16) & 0xF) }
+
+    /// Movie, S&Q and interval-movie modes, as `SonyCamera.isMovieMode`.
+    public var isMovie: Bool { (0x7...0xC).contains((rawValue >> 16) & 0xF) }
+}
+
+/// Drive mode, `0x5013`; bracketing, which follows a bit pattern, has no
+/// names here and isn't offered.
+public struct DriveMode: CameraValueSet {
+    public let rawValue: UInt64
+    public init(rawValue: UInt64) { self.rawValue = rawValue }
+
+    public static let labels: [(value: Self, label: String)] = [
+        (Self(rawValue: 0x1), "Single"), (Self(rawValue: 0x18010), "Continuous Hi+"),
+        (Self(rawValue: 0x10002), "Continuous Hi"), (Self(rawValue: 0x18015), "Continuous Mid"),
+        (Self(rawValue: 0x18012), "Continuous Lo"), (Self(rawValue: 0x38004), "Self-timer 10 s"),
+        (Self(rawValue: 0x38003), "Self-timer 5 s"), (Self(rawValue: 0x38005), "Self-timer 2 s"),
+    ]
+
+    public var isOffered: Bool { Self.labels.contains { $0.value == self } }
 }
 
 /// Focus mode, `0x500A`.

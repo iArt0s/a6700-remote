@@ -9,5 +9,6 @@
     <key>CFBundleIdentifier</key>   <string>local.a6700remote.app</string>
     <key>CFBundleName</key>         <string>A6700 Remote</string>
     <key>NSBluetoothAlwaysUsageDescription</key> <string>Turns the camera on over Bluetooth.</string>
+    <key>NSMicrophoneUsageDescription</key> <string>Records a microphone beside the video, when you choose one.</string>
 </dict>
 </plist>

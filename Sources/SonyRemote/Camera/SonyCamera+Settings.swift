@@ -53,9 +53,11 @@ extension SonyCamera {
     /// order they must land, each only if the camera offers its value by
     /// then — one fixed earlier can make the next settable.  Returns the
     /// issues left, with why; throws only if the camera can't be reached.
-    public func fixCaptureSettings() async throws -> [(issue: CaptureSettingIssue, skip: SettingSkip)] {
+    public func fixCaptureSettings(
+        for destination: PhotoDestination = .macAndCard
+    ) async throws -> [(issue: CaptureSettingIssue, skip: SettingSkip)] {
         try await refreshProperties()
-        let issues = CaptureSettings.issues(in: properties)
+        let issues = CaptureSettings.issues(in: properties, for: destination)
         let skipped = try await apply(issues.map { ($0.code, $0.requiredValue) })
         return skipped.compactMap { code, skip in
             issues.first { $0.code == code }.map { ($0, skip) }

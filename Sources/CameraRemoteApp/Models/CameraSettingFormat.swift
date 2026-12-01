@@ -88,7 +88,17 @@ enum CameraSettingFormat {
         .movieFormat: label(MovieFormat.self),
         .movieFrameRate: label(MovieFrameRate.self),
         .movieQuality: label(MovieQuality.self),
+        .pictureProfile: label(PictureProfile.self),
+        .creativeLook: label(CreativeLook.self),
+        .subjectRecognition: label(OffOnFromOne.self),
+        .recognitionTarget: label(RecognitionTarget.self),
+        .softSkinEffect: label(SoftSkinEffect.self),
+        .touchFunction: label(TouchFunction.self),
+        .movieSelfTimer: label(OffOnFromZero.self),
+        .movieSelfTimerSeconds: { $0.integerValue.map { "\($0) s" } ?? "—" },
+        .movieSelfTimerContinuous: label(OffOnFromZero.self),
         .focusMode: label(FocusMode.self),
+        .driveMode: label(DriveMode.self),
         .focusArea: label(FocusArea.self),
         .fileFormat: label(FileFormat.self),
         .jpegQuality: label(JPEGQuality.self),
@@ -100,11 +110,12 @@ enum CameraSettingFormat {
         .lensCompensationDistortion: label(LensCompensation.self),
         .rawCompression: label(RAWCompression.self),
     ]
-    // Drive mode is shown raw: its bracketing values follow a bit pattern
+    // Bracketing drive modes are shown raw: they follow a bit pattern
     // (docs/PROPERTY_VALUES.md) that the app doesn't decode yet.
 
     private static let offered: [SonyPropertyCode: @Sendable (PTPValue) -> Bool] = [
-        .exposureProgramMode: isOffered(ExposureMode.self)
+        .exposureProgramMode: isOffered(ExposureMode.self),
+        .driveMode: isOffered(DriveMode.self),
     ]
 
     private static func label<Values: CameraValueSet>(_: Values.Type) -> Describe {

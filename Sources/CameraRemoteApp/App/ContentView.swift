@@ -62,6 +62,9 @@ struct ContentView: View {
         .background(Theme.background)
         .preferredColorScheme(.dark)
         .presetDialogs(presets)
+        .onChange(of: camera.state == .connected && camera.camera?.isRecording == true, initial: true) { old, new in
+            if old != new || new { movie.micFollows(new) }
+        }
         // Review always shows the newest capture.
         .onChange(of: capture.lastCapture, initial: true) { _, last in review.capture = last }
         // A simple session opens as today's date; a mode change starts over.

@@ -1,6 +1,7 @@
 import CaptureCore
 import Foundation
 import Observation
+import SonyRemote
 
 /// How captures are organised, named and where they're saved; remembered
 /// between launches.
@@ -74,6 +75,14 @@ final class AppSettings {
         didSet { defaults.set(shootingType.rawValue, forKey: Keys.shootingType) }
     }
 
+    /// Where photos go, as chosen; see `photoDestination`.
+    var chosenPhotoDestination: PhotoDestination {
+        didSet { defaults.set(chosenPhotoDestination.rawValue, forKey: Keys.photoDestination) }
+    }
+    /// Where photos go.  The sample workflow names and records every file,
+    /// so there they always come to the Mac.
+    var photoDestination: PhotoDestination { captureMode == .simple ? chosenPhotoDestination : .macAndCard }
+
     /// A sound when a capture is saved or fails, for working away from the
     /// screen.
     var playsCaptureSounds: Bool {
@@ -96,6 +105,7 @@ final class AppSettings {
         static let featureSize = "camera-remote.scale.featureSize.v1"
         static let featureMinimumPixels = "camera-remote.scale.featureMinimumPixels.v2"
         static let playsCaptureSounds = "camera-remote.capture.playsSounds.v1"
+        static let photoDestination = "camera-remote.capture.photoDestination.v1"
         /// Set once `keepEarlierDefaults` has run.
         static let defaultsChecked = "camera-remote.defaults.checked.v1"
 
@@ -127,6 +137,8 @@ final class AppSettings {
         featureSize = (defaults.object(forKey: Keys.featureSize) as? Double) ?? 2
         // Detectors find objects much under 16–32 px hard; 20 is a modest floor.
         featureMinimumPixels = (defaults.object(forKey: Keys.featureMinimumPixels) as? Double) ?? 20
+        chosenPhotoDestination =
+            defaults.string(forKey: Keys.photoDestination).flatMap(PhotoDestination.init(rawValue:)) ?? .macAndCard
         playsCaptureSounds = defaults.object(forKey: Keys.playsCaptureSounds) as? Bool ?? true
     }
 

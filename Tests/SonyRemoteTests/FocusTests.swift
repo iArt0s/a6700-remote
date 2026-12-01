@@ -81,6 +81,22 @@ struct FocusTests {
         #expect(simulated.focusModesSet.isEmpty)
     }
 
+    // Only video in AF-C: elsewhere a click still focuses with a half press.
+    @Test(arguments: [
+        (UInt32(0x7_8053), UInt16(0x8004), true), (0x7_8050, 0x8004, true), (0x7_8053, 0x0001, false),
+        (0x0_0001, 0x8004, false), (0x0_0001, 0x0002, false),
+    ])
+    func focusesContinuouslyOnlyInVideoAFC(exposure: UInt32, focus: UInt16, expected: Bool) async throws {
+        let transport = FakeTransport()
+        var dataset = try FakeTransport.dataset(Fixture.allProperties.data, setting: 0x500E, to: exposure)
+        dataset = try FakeTransport.dataset(dataset, setting: 0x500A, to: focus)
+        transport.respond = { [dataset] _, _ in (PTPResponse(code: .ok), dataset) }
+        let camera = SonyCamera(name: "A6700", transport: transport)
+        try await camera.refreshProperties()
+
+        #expect(camera.focusesContinuously == expected)
+    }
+
     @Test func letsGoWhenThePressFails() async throws {
         let simulated = try SimulatedCamera(focusMode: 0x0002, focusIndication: 2)
         simulated.refusesHalfPress = true
@@ -112,6 +128,16 @@ struct FocusTests {
         }
         #expect(simulated.transport.sent(.setExtDevicePropValue).isEmpty)
         #expect(simulated.transport.sent(.controlDevice).isEmpty)
+        #expect(camera.isFocusAreaLocked)
+        #expect(camera.focusState.contains("FocusArea=0x1 displayOnly"))
+    }
+
+    @Test func focusAreaIsNotLockedWhileItCanBeChanged() async throws {
+        let simulated = try SimulatedCamera(focusArea: 0x001)
+        let camera = SonyCamera(name: "A6700", transport: simulated.transport)
+        try await camera.refreshProperties()
+        #expect(!camera.isFocusAreaLocked)
+        #expect(camera.focusState.contains("FocusArea=0x1 enabled"))
     }
 
     @Test func neverSendsARatioTheCameraDoesNotList() async throws {

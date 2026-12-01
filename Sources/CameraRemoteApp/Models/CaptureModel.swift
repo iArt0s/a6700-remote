@@ -314,6 +314,8 @@ final class CaptureModel {
     /// Captures taken in this session so far.
     var captureCount: Int { session.nextSequence - 1 }
 
+    var savesToMac: Bool { settings.photoDestination == .macAndCard }
+
     /// About how many more captures fit on the Mac, judged by the last one
     /// (or a typical RAW+JPEG pair before the first).
     var capturesThatFit: Int? {
@@ -345,12 +347,12 @@ final class CaptureModel {
         if session.sample?.grade.isEmpty == true { return .missingGrade }
         if let issue = settingIssues.first { return .settingIssue(issue.message, isFixable: canFixSettings) }
         if sonyCamera.properties[.mediaSlot1RemainingShots]?.currentValue.integerValue == 0 { return .cardFull }
-        if let freeSpace, freeSpace < Self.minimumFreeSpace { return .diskFull }
+        if settings.photoDestination == .macAndCard, let freeSpace, freeSpace < Self.minimumFreeSpace { return .diskFull }
         return nil
     }
 
     var settingIssues: [CaptureSettingIssue] {
-        camera.camera.map { CaptureSettings.issues(in: $0.properties) } ?? []
+        camera.camera.map { CaptureSettings.issues(in: $0.properties, for: settings.photoDestination) } ?? []
     }
 
     var canFixSettings: Bool { settingIssues.contains { $0.isFixable } }
@@ -361,7 +363,7 @@ final class CaptureModel {
         guard let sonyCamera = camera.camera else { return }
         let skipped: [(issue: CaptureSettingIssue, skip: SonyCamera.SettingSkip)]
         do {
-            skipped = try await sonyCamera.fixCaptureSettings()
+            skipped = try await sonyCamera.fixCaptureSettings(for: settings.photoDestination)
         } catch {
             messages.post(.failure, "Couldn't change the settings: \(error.localizedDescription)")
             return
@@ -375,6 +377,56 @@ final class CaptureModel {
             .warning,
             "Couldn't fix every setting — change these on the camera: "
                 + skipped.map(\.issue.message).joined(separator: " "))
+    }
+
+    /// Chooses where photos go and switches the camera to it.  If the camera
+    /// refuses, the choice stays as it was; without a camera it's kept, and
+    /// Fix offers the switch later.
+    func choosePhotoDestination(_ destination: PhotoDestination) async {
+        guard !isCapturing, destination != settings.photoDestination else { return }
+        // Nothing may be shot while the camera is between the two.
+        isCapturing = true
+        defer { finishCapturing() }
+        if let sonyCamera = camera.camera, camera.state == .connected {
+            do {
+                let skipped = try await sonyCamera.apply([(.stillImageStoreDestination, destination.storeValue)])
+                if let skip = skipped.first?.skip {
+                    Log.capture.warning("photo destination skipped: \(String(describing: skip), privacy: .public)")
+                    messages.post(.warning, "The camera doesn't accept this way of saving photos now.")
+                    return
+                }
+            } catch {
+                messages.post(.failure, "Couldn't change where photos are saved: \(error.localizedDescription)")
+                return
+            }
+        }
+        settings.chosenPhotoDestination = destination
+        messages.post(
+            .info,
+            destination == .cardOnly
+                ? "Photos now stay on the camera's card." : "Photos are now saved to the Mac and the card.")
+    }
+
+    /// Takes a picture that stays on the card: no files, record or number
+    /// here, so the session doesn't move on.
+    private func shootToCard(with sonyCamera: SonyCamera, notes: [String]) async -> CaptureSound {
+        do {
+            if try await sonyCamera.captureToCard() {
+                messages.post(
+                    notes.isEmpty ? .success : .warning,
+                    (["Taken; the photo is on the camera's card."] + notes).joined(separator: " "))
+                return .saved
+            }
+            messages.post(
+                .warning,
+                (["The shutter was pressed, but the card's count didn't change: check the photo on the camera."]
+                    + notes).joined(separator: " "))
+        } catch let error as CaptureError {
+            messages.post(.failure, Self.describe(error, kept: 0) + " " + retakeHint)
+        } catch {
+            messages.post(.failure, "The shutter didn't fire: \(error.localizedDescription).")
+        }
+        return .failed
     }
 
     /// Takes a picture, stores its files under the template name with a
@@ -420,6 +472,10 @@ final class CaptureModel {
         } catch {
             Log.capture.error("refresh before capture failed: \(error.localizedDescription, privacy: .public)")
             notes.append("The settings couldn't be read before the shot; the recorded ones may be out of date.")
+        }
+        if settings.photoDestination == .cardOnly {
+            sound = await shootToCard(with: sonyCamera, notes: notes)
+            return
         }
         let cameraRecord = CaptureRecord.Camera(
             model: sonyCamera.name, serialNumber: sonyCamera.serialNumber, lens: sonyCamera.lensName)

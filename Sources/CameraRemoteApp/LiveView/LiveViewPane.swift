@@ -150,7 +150,7 @@ private struct LiveOverlays: View {
 
 /// The camera's AF frames, faces and tracked subjects, as the camera draws
 /// them: white, green once in focus, orange while being moved.
-private struct CameraFrames: View {
+struct CameraFrames: View {
     let frames: [LiveViewFrame]
 
     var body: some View {

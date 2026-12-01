@@ -387,6 +387,13 @@ struct CameraSegmentedPicker: View {
                         .buttonStyle(PanelButtonStyle())
                         .frame(width: Layout.cell)
                 }
+            } else if !values.contains(value), !offered.isEmpty {
+                // Set on the camera to something not listed here: that must
+                // not lock the way to the values that are.
+                PanelPopUp(
+                    label: label,
+                    selection: Binding(get: { value }, set: { controls.set(code, to: $0, on: camera) }),
+                    options: ([value] + offered).map { ($0, CameraSettingFormat.display($0, of: code)) })
             } else {
                 LockedValue(
                     text: CameraSettingFormat.display(value, of: code),
@@ -410,11 +417,13 @@ struct CameraPropertyRow: View {
 
     /// Why this setting could make captures inconsistent, if it could.
     var advisory: String?
+    /// Narrows what's offered.
+    var isShown: (PTPValue) -> Bool = { _ in true }
 
     var body: some View {
         InspectorRow(label, advisory: advisory) {
             if let value = controls.value(of: code, on: camera) {
-                let options = controls.choices(for: code, on: camera)
+                let options = controls.choices(for: code, on: camera).filter { $0 == value || isShown($0) }
                 if options.count > 1 {
                     PanelPopUp(
                         label: label,

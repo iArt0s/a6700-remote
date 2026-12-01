@@ -145,7 +145,7 @@ struct MessageBar: View {
             parts.append((capture.session.sample == nil ? "" : "Pallet ") + capture.session.name)
         }
         parts.append(capture.captureCount == 1 ? "1 capture" : "\(capture.captureCount) captures")
-        if let fit = capture.capturesThatFit { parts.append("~\(fit.formatted()) more fit on Mac") }
+        if capture.savesToMac, let fit = capture.capturesThatFit { parts.append("~\(fit.formatted()) more fit on Mac") }
         return parts.joined(separator: " · ")
     }
 }

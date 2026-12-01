@@ -90,7 +90,7 @@ struct WhiteBalanceFocusSection: View {
     let controls: CameraControls
     let advisories: [Advisory]
 
-    private static let focusModes = [FocusMode.singleAF, .continuousAF, .directManual, .manual]
+    private static let focusModes = [FocusMode.singleAF, .automaticAF, .continuousAF, .directManual, .manual]
         .map { PTPValue.unsigned($0.rawValue) }
     private static let colorTemperature = PTPValue.unsigned(WhiteBalanceMode.colorTemperature.rawValue)
 
@@ -207,6 +207,7 @@ struct ImageSection: View {
     let camera: SonyCamera
     let controls: CameraControls
     let advisories: [Advisory]
+    let destination: PhotoDestination
 
     private static let advisedSettings: Set<CaptureRecord.Setting> = [
         .jpegQuality, .imageSize, .aspectRatio, .rawCompression, .dynamicRangeOptimizer,
@@ -296,7 +297,7 @@ struct ImageSection: View {
             controls.value(of: code, on: camera).map { CameraSettingFormat.display($0, of: code) } ?? "—"
         }
         let check =
-            CaptureSettings.issues(in: camera.properties).isEmpty
+            CaptureSettings.issues(in: camera.properties, for: destination).isEmpty
             ? Text(Image(systemName: "checkmark"))
             : Text(Image(systemName: "exclamationmark.triangle.fill")).foregroundStyle(Theme.warning)
         return Text(values.joined(separator: " · ") + "  ") + check

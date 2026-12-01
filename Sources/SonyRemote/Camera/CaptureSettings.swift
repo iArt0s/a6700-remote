@@ -12,6 +12,19 @@ public struct CaptureSettingIssue: Equatable, Sendable {
     public let isFixable: Bool
 }
 
+/// Where a photo goes when it's taken.
+public enum PhotoDestination: String, Sendable {
+    case macAndCard, cardOnly
+
+    /// The store destination, `0xD222` (docs/PROPERTY_VALUES.md).
+    public var storeValue: PTPValue {
+        switch self {
+        case .macAndCard: .unsigned(0x11)
+        case .cardOnly: .unsigned(0x10)
+        }
+    }
+}
+
 /// The settings every capture depends on: RAW and JPEG, full size, saved to
 /// the Mac and the card, optical zoom only, one picture
 /// per press.  Wire values are from the A6700 (docs/HARDWARE_NOTES.md,
@@ -46,10 +59,25 @@ public enum CaptureSettings {
             message: "Drive mode must be Single Shooting, so each press takes one picture."),
     ]
 
+    /// What's required of photos that stay on the card: nothing about what
+    /// is sent to the Mac.
+    private static let cardRequirements = requirements.compactMap { requirement -> Requirement? in
+        switch requirement.code {
+        case .pcSaveImage, .pcSaveImageSize: nil
+        case .stillImageStoreDestination:
+            Requirement(
+                code: requirement.code, value: PhotoDestination.cardOnly.storeValue,
+                message: "Images must be saved to the card only.")
+        default: requirement
+        }
+    }
+
     /// Settings that are wrong in `properties`.  Settings the camera doesn't
     /// report are skipped.
-    public static func issues(in properties: [SonyPropertyCode: PropertyDescriptor]) -> [CaptureSettingIssue] {
-        requirements.compactMap { requirement in
+    public static func issues(
+        in properties: [SonyPropertyCode: PropertyDescriptor], for destination: PhotoDestination = .macAndCard
+    ) -> [CaptureSettingIssue] {
+        (destination == .cardOnly ? cardRequirements : requirements).compactMap { requirement in
             guard let descriptor = properties[requirement.code], descriptor.currentValue != requirement.value else {
                 return nil
             }

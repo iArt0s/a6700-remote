@@ -36,7 +36,7 @@ struct Inspector: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if camera.isMovieMode {
-                        MovieSection(camera: camera, controls: controls)
+                        MovieSection(camera: camera, controls: controls, movie: movie)
                     } else {
                         SessionSection(capture: capture, settings: settings)
                     }
@@ -48,7 +48,9 @@ struct Inspector: View {
                         camera: camera, controls: controls, cameraModel: cameraModel, advisories: advisories)
                     WhiteBalanceFocusSection(camera: camera, controls: controls, advisories: advisories)
                     if !camera.isMovieMode {
-                        ImageSection(camera: camera, controls: controls, advisories: advisories)
+                        ImageSection(
+                            camera: camera, controls: controls, advisories: advisories,
+                            destination: settings.photoDestination)
                         OutputSection(settings: settings, capture: capture)
                     }
                 }

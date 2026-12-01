@@ -31,3 +31,73 @@ public struct MovieQuality: CameraValueSet {
         "520M 4:2:2 10bit", "260M 4:2:2 10bit",
     ].enumerated().map { (Self(rawValue: UInt64(0x26 + $0.offset)), $0.element) }
 }
+
+/// Picture profile, `0xD23F`.  The A6700 offers these 13 in movies, the same
+/// set as in its menu; the names are matched by order (2026-11-30).
+public struct PictureProfile: CameraValueSet {
+    public let rawValue: UInt64
+    public init(rawValue: UInt64) { self.rawValue = rawValue }
+    public static let labels: [(value: Self, label: String)] =
+        [(Self(rawValue: 0), "Off")]
+        + [1, 2, 3, 4, 5, 6, 10, 11].map { (Self(rawValue: $0), "PP\($0)") }
+        + (1...4).map { (Self(rawValue: 0x40 + $0), "PPLUT\($0)") }
+}
+
+/// Creative look, `0xD0FA`: the A6700's ten looks and six custom ones, the
+/// names matched by order (2026-11-30).
+public struct CreativeLook: CameraValueSet {
+    public let rawValue: UInt64
+    public init(rawValue: UInt64) { self.rawValue = rawValue }
+    public static let labels: [(value: Self, label: String)] =
+        ["ST", "PT", "NT", "VV", "VV2", "FL", "IN", "SH", "BW", "SE"].enumerated()
+        .map { (Self(rawValue: UInt64($0.offset + 1)), $0.element) }
+        + (1...6).map { (Self(rawValue: 0x100 + $0), "Custom \($0)") }
+}
+
+// The names below are in the order of Sony's SDK reference. The values the
+// A6700 reported matched the icons on its screen, 2026-11-30.
+
+/// What the camera recognises, `0xD158`.
+public struct RecognitionTarget: CameraValueSet {
+    public let rawValue: UInt64
+    public init(rawValue: UInt64) { self.rawValue = rawValue }
+    public static let labels: [(value: Self, label: String)] =
+        ["Person", "Animal + Bird", "Animal", "Bird", "Insect", "Car/Train", "Plane", "Auto"].enumerated()
+        .map { (Self(rawValue: UInt64($0.offset + 1)), $0.element) }
+}
+
+/// Soft Skin Effect, `0xD178`.
+public struct SoftSkinEffect: CameraValueSet {
+    public let rawValue: UInt64
+    public init(rawValue: UInt64) { self.rawValue = rawValue }
+    public static let labels: [(value: Self, label: String)] =
+        ["Off", "Low", "Mid", "High"].enumerated().map { (Self(rawValue: UInt64($0.offset + 1)), $0.element) }
+}
+
+/// What a touch on the screen does, `0xD283`.
+public struct TouchFunction: CameraValueSet {
+    public let rawValue: UInt64
+    public init(rawValue: UInt64) { self.rawValue = rawValue }
+    public static let labels: [(value: Self, label: String)] = [
+        "Off", "Touch Shutter", "Touch Focus", "Touch Tracking", "Touch AE", "Shutter + AE on", "Shutter + AE off",
+        "Focus + AE on", "Focus + AE off", "Tracking + AE on", "Tracking + AE off",
+    ].enumerated().map { (Self(rawValue: UInt64($0.offset + 1)), $0.element) }
+}
+
+/// Off is 1, on is 2: subject recognition, `0xD157`.
+public struct OffOnFromOne: CameraValueSet {
+    public let rawValue: UInt64
+    public init(rawValue: UInt64) { self.rawValue = rawValue }
+    public static let labels: [(value: Self, label: String)] = [
+        (Self(rawValue: 1), "Off"), (Self(rawValue: 2), "On"),
+    ]
+}
+
+/// Off is 0, on is 1: the movie self-timer, `0xD29C` and `0xD29F`.
+public struct OffOnFromZero: CameraValueSet {
+    public let rawValue: UInt64
+    public init(rawValue: UInt64) { self.rawValue = rawValue }
+    public static let labels: [(value: Self, label: String)] = [
+        (Self(rawValue: 0), "Off"), (Self(rawValue: 1), "On"),
+    ]
+}

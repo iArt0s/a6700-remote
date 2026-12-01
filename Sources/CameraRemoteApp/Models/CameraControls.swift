@@ -196,19 +196,20 @@ final class CameraControls {
     func liveViewClicked(at point: LiveViewPoint, frames: [LiveViewFrame], on camera: SonyCamera) {
         guard !isCapturing(), !isHandlingClick, !isHoldingFocus else { return }
         if let ratio = camera.magnification {
-            handleClick("The magnifier didn't move.") { try await camera.magnify(ratio, at: camera.unmagnified(point)) }
+            handleClick("The magnifier didn't move.", on: camera) { try await camera.magnify(ratio, at: camera.unmagnified(point)) }
         } else if !camera.isAutofocusing {
             guard let ratio = camera.magnifierRatios.first else { return }
-            handleClick("The camera didn't magnify.") {
+            handleClick("The camera didn't magnify.", on: camera) {
                 try await camera.magnify(ratio, at: point)
                 try await camera.refreshProperties()
             }
         } else {
             let frame = frames.first { $0.kind == .focus }
-            handleClick("The camera didn't focus there.") { [messages] in
+            handleClick("The camera didn't focus there.", on: camera) { [messages] in
                 if try await camera.moveAFPoint(to: point, keepingInside: frame) != nil {
                     messages.post(.info, "Focus area set to Spot so the AF point can move.")
                 }
+                if camera.focusesContinuously { return }
                 if try await camera.focusOnce() == .noFocus {
                     messages.post(.warning, "Couldn't focus there — try a spot with more contrast.")
                 }
@@ -216,15 +217,44 @@ final class CameraControls {
         }
     }
 
-    private func handleClick(_ failure: String, _ work: @escaping @MainActor () async throws -> Void) {
+    /// Moves the AF point by a fraction of the image, without focusing.
+    /// Nothing in MF or while magnified, where there's no AF point.
+    func moveAFPoint(x: Double, y: Double, frames: [LiveViewFrame], on camera: SonyCamera) {
+        guard !isCapturing(), !isHandlingClick, !isHoldingFocus, camera.isAutofocusing, camera.magnification == nil
+        else { return }
+        let frame = camera.hasMovableAFFrame ? frames.first { $0.kind == .focus } : nil
+        let from = frame?.centre ?? .centre
+        handleClick("The AF point didn't move.", on: camera) { [messages] in
+            let point = LiveViewPoint(x: from.x + x, y: from.y + y)
+            if try await camera.moveAFPoint(to: point, keepingInside: frame) != nil {
+                messages.post(.info, "Focus area set to Spot so the AF point can move.")
+            }
+        }
+    }
+
+    private func handleClick(
+        _ failure: String, on camera: SonyCamera, _ work: @escaping @MainActor () async throws -> Void
+    ) {
         isHandlingClick = true
         Task {
             defer { isHandlingClick = false }
             do {
                 try await work()
             } catch {
-                messages.post(.failure, failure)
-                Log.ptp.error("live-view click failed: \(String(describing: error), privacy: .public)")
+                if case SonyCameraError.valueNotOffered(.focusArea, _) = error {
+                    messages.post(
+                        .failure,
+                        camera.isFocusAreaLocked
+                            ? "The camera locks the focus area in this mode, so the AF point can't move."
+                            : "The camera doesn't offer Spot now. Choose Zone or a Spot under Focus → Area.")
+                } else {
+                    messages.post(.failure, failure)
+                }
+                Log.ptp.error(
+                    """
+                    live-view click failed: \(String(describing: error), privacy: .public); \
+                    \(camera.focusState, privacy: .public)
+                    """)
             }
         }
     }

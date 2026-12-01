@@ -39,6 +39,18 @@ struct CaptureSettingsTests {
         #expect(issue.isFixable)
     }
 
+    @Test func photosForTheCardNeedTheCardDestinationAndNothingSentToTheMac() throws {
+        var properties = try recordedProperties()
+        let issues = CaptureSettings.issues(in: properties, for: .cardOnly)
+        #expect(issues.map(\.code) == [.stillImageStoreDestination])
+        #expect(issues.map(\.requiredValue) == [.unsigned(0x10)])
+        #expect(issues.allSatisfy { $0.isFixable })
+        properties[.stillImageStoreDestination] = try #require(properties[.stillImageStoreDestination])
+            .with(currentValue: .unsigned(0x10))
+        #expect(CaptureSettings.issues(in: properties, for: .cardOnly).isEmpty)
+        #expect(CaptureSettings.issues(in: properties).map(\.code).contains(.stillImageStoreDestination))
+    }
+
     @Test func acceptsOnlyListedValuesAndStepsOfARange() {
         let range = PropertyDescriptor(
             code: .colorTemperature, dataType: .uint16, isWritable: true, availability: .enabled,
@@ -120,6 +132,37 @@ struct CaptureTests {
         let buttons = transport.sent(.controlDevice).map { ($0.command.parameters.first, $0.data) }
         #expect(buttons.map(\.0) == [0xD2C1, 0xD2C2, 0xD2C2, 0xD2C1])  // S1, S2 down; S2, S1 up
         #expect(buttons.map(\.1) == [Data([2, 0]), Data([2, 0]), Data([1, 0]), Data([1, 0])])
+    }
+
+    @Test(arguments: [true, false])
+    func aCardShotIsConfirmedByTheRemainingCount(counts: Bool) async throws {
+        let transport = FakeTransport()
+        let recorded = try Fixture.allProperties.data
+        let all = try PropertyDescriptor.parseAll(recorded)
+        let count = try #require(all.first { $0.code == .mediaSlot1RemainingShots }?.currentValue.integerValue)
+        var released = false
+        transport.respond = { command, _ in
+            switch command.operation {
+            case .controlDevice:
+                if command.parameters.first == 0xD2C2 { released = true }
+                return (PTPResponse(code: .ok), Data())
+            case .getAllExtDevicePropInfo:
+                var dataset = try FakeTransport.dataset(recorded, setting: 0xD213, to: UInt8(2))
+                if released, counts { dataset = try FakeTransport.dataset(dataset, setting: 0xD249, to: UInt32(count - 1)) }
+                return (PTPResponse(code: .ok), dataset)
+            default:
+                return (PTPResponse(code: .ok), Data())
+            }
+        }
+        let camera = SonyCamera(name: "A6700", transport: transport)
+        try await camera.refreshProperties()
+
+        let confirmed = try await camera.captureToCard(
+            timeout: .milliseconds(200), focusPollInterval: .milliseconds(1), pollInterval: .milliseconds(5))
+
+        #expect(confirmed == counts)
+        #expect(transport.sent(.controlDevice).map(\.command.parameters.first) == [0xD2C1, 0xD2C2, 0xD2C2, 0xD2C1])
+        #expect(transport.sent(.getObjectInfo).isEmpty)
     }
 
     @Test func reportsTheFilesThatArrivedWhenTheRestDoNot() async throws {

@@ -32,6 +32,7 @@ final class KeyboardShortcuts {
     private let review: ReviewModel
     private let liveView: LiveViewModel
     private let messages: MessageLog
+    private let menu: MenuModel
     /// The monitor and observers last as long as the app, so they're never
     /// removed.
     private var monitor: Any?
@@ -43,8 +44,9 @@ final class KeyboardShortcuts {
 
     init(
         camera: CameraModel, capture: CaptureModel, controls: CameraControls, bindings: ShortcutBindings,
-        review: ReviewModel, liveView: LiveViewModel, messages: MessageLog
+        review: ReviewModel, liveView: LiveViewModel, messages: MessageLog, menu: MenuModel
     ) {
+        self.menu = menu
         self.liveView = liveView
         self.camera = camera
         self.capture = capture
@@ -89,6 +91,16 @@ final class KeyboardShortcuts {
         if event.type == .keyUp {
             guard let hold, hold.keyCode == event.keyCode else { return false }
             endHold()
+            return true
+        }
+
+        // The menu window has keys of its own, and none of the shooting ones:
+        // Space or a zoom key must do nothing there.
+        // A popover of its is a child window: its keys are the popover's.
+        if event.window?.parent?.identifier?.rawValue.hasPrefix(MenuView.windowID) == true { return false }
+        if event.window?.identifier?.rawValue.hasPrefix(MenuView.windowID) == true {
+            guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+            if let key = MenuView.keys[event.keyCode] { menu.press(key) }
             return true
         }
 

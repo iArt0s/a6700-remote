@@ -1,5 +1,6 @@
 import AppKit
 import CaptureCore
+import SonyRemote
 import SwiftUI
 
 /// What's in front of the camera: the session (the pallet, in the sample
@@ -327,6 +328,21 @@ struct OutputSection: View {
 
     var body: some View {
         InspectorSection("Output", id: "output", summary: Text(folder.lastPathComponent)) {
+            if settings.captureMode == .simple {
+                InspectorRow("Save to") {
+                    PanelSegmented(
+                        label: "Save photos to",
+                        selection: Binding(
+                            get: { settings.photoDestination },
+                            set: { choice in Task { await capture.choosePhotoDestination(choice) } }),
+                        options: [(.macAndCard, "Mac + card"), (.cardOnly, "Card only")]
+                    )
+                    .disabled(capture.isCapturing)
+                    .help(
+                        "Mac + card: each photo is also saved to the Mac. "
+                            + "Card only: photos stay in the camera, without review or a number here.")
+                }
+            }
             InspectorRow("Folder") {
                 Button {
                     showInFinder(folder)

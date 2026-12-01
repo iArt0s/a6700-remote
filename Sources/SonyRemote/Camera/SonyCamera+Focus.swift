@@ -43,6 +43,22 @@ extension SonyCamera {
         return switchedArea
     }
 
+    /// Whether the camera shows the focus area but doesn't let it be changed
+    /// now, as in AUTO.
+    public var isFocusAreaLocked: Bool {
+        guard let area = properties[.focusArea] else { return false }
+        return !area.isWritable || area.availability != .enabled
+    }
+
+    /// What decides whether the AF point can move, for the log.
+    public var focusState: String {
+        [SonyPropertyCode.exposureProgramMode, .focusMode, .focusArea].map { code in
+            guard let property = properties[code] else { return "\(code) missing" }
+            let value = property.currentValue.bitPattern.map { "0x" + String($0, radix: 16) } ?? "?"
+            return "\(code)=\(value) \(property.availability)"
+        }.joined(separator: ", ")
+    }
+
     /// Whether the focus area's AF frame can be moved as it is (Zone, the
     /// spots and their tracking versions) — not Wide or Center Fix.
     public var hasMovableAFFrame: Bool {

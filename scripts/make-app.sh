@@ -80,6 +80,7 @@ cat > "$CONTENTS/Info.plist" <<EOF
     <key>LSApplicationCategoryType</key>     <string>public.app-category.photography</string>
     <key>LSMinimumSystemVersion</key>        <string>14.0</string>
     <key>NSBluetoothAlwaysUsageDescription</key> <string>Turns the camera on over Bluetooth.</string>
+    <key>NSMicrophoneUsageDescription</key> <string>Records a microphone beside the video, when you choose one.</string>
     <key>NSHighResolutionCapable</key>       <true/>
     <key>NSPrincipalClass</key>              <string>NSApplication</string>
 </dict>

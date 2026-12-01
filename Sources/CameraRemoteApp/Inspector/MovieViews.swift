@@ -27,14 +27,34 @@ struct ModeSwitch: View {
 struct MovieSection: View {
     let camera: SonyCamera
     let controls: CameraControls
+    let movie: MovieModel
 
     var body: some View {
         InspectorSection("Video", id: "movie", summary: summary) {
             CameraPropertyRow(label: "Format", code: .movieFormat, camera: camera, controls: controls)
             CameraPropertyRow(label: "Frames", code: .movieFrameRate, camera: camera, controls: controls)
             CameraPropertyRow(label: "Quality", code: .movieQuality, camera: camera, controls: controls)
+            InspectorRow("S-Log") {
+                PanelSegmented(
+                    label: "S-Log",
+                    selection: Binding(
+                        get: { camera.isLogShooting ?? false }, set: { movie.setLogShooting($0, on: camera) }),
+                    options: [(false, "Off"), (true, "On")]
+                )
+                .disabled(movie.isBusy || camera.isLogShooting == nil)
+                .help("Switches Log Shooting through the camera's menu; leave the camera's buttons alone meanwhile")
+            }
+            InspectorRow("Mic") {
+                PanelPopUp(
+                    label: "Microphone",
+                    selection: Binding(get: { movie.mic.source }, set: { movie.mic.choose($0) }),
+                    options: movie.mic.options
+                )
+                .help("Also records this microphone of the Mac, as a WAV file in the clips' folder")
+                .onAppear { movie.mic.refreshDevices() }
+            }
         }
-        .disabled(camera.isRecording)
+        .disabled(camera.isRecording || movie.isBusy)
     }
 
     private var summary: Text {
@@ -63,6 +83,16 @@ struct RecordPanel: View {
                 }
             }
             .foregroundStyle(Theme.textPrimary)
+            if movie.mic.isRecording {
+                TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+                    HStack(spacing: 8) {
+                        Image(systemName: "mic.fill")
+                        ProgressView(value: Double(min(max((movie.mic.level ?? -60) + 60, 0), 60)), total: 60)
+                    }
+                }
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityLabel("Microphone is recording")
+            }
             if let heat = camera.properties[.overheating]?.currentValue.integerValue, heat > 0 {
                 Label(heat > 1 ? "The camera is overheating" : "The camera is getting hot", systemImage: "thermometer.high")
                     .foregroundStyle(Theme.warning)

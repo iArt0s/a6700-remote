@@ -33,6 +33,8 @@ struct StatusBar: View {
                             || presets.presets.isApplying)
                     .help("Turns the camera off; Turn On wakes it over Bluetooth. Leave its power switch ON.")
                 }
+                Button("Menu…") { openWindow(id: MenuView.windowID) }
+                    .help("Shows the camera's screen, with buttons to move around its menu")
                 Button("Clips…") { openWindow(id: ClipsView.windowID) }
                     .help("Choose clips on the card to download")
                 PresetButton(context: presets)

@@ -319,26 +319,7 @@ public final class SonyCamera {
         expectedFiles: Int, timeout: Duration = .seconds(30), focusTimeout: Duration = .seconds(4),
         focusPollInterval: Duration = .milliseconds(50)
     ) async throws -> [CapturedFile] {
-        try await press(.shutterHalfPress)
-        var isFullyPressed = false
-        do {
-            // In autofocus, the half press focuses first: the camera won't
-            // release until it has (docs/HARDWARE_NOTES.md).
-            if isAutofocusing {
-                try await waitForFocus(timeout: focusTimeout, pollInterval: focusPollInterval)
-            }
-            try await press(.shutterFullPress)
-            isFullyPressed = true
-            try await Task.sleep(for: Self.shutterPressDuration)
-            try await release(.shutterFullPress)
-            isFullyPressed = false
-        } catch {
-            // Never leave the shutter pressed.
-            if isFullyPressed { try? await release(.shutterFullPress) }
-            try? await release(.shutterHalfPress)
-            throw error
-        }
-        try await release(.shutterHalfPress)
+        try await fireShutter(focusTimeout: focusTimeout, focusPollInterval: focusPollInterval)
 
         let deadline = ContinuousClock.now + timeout
         var files: [CapturedFile] = []
@@ -360,6 +341,49 @@ public final class SonyCamera {
         let stems = Set(files.map { ($0.info.filename as NSString).deletingPathExtension })
         guard stems.count <= 1 else { throw CaptureError(files: files, reason: .mixedCaptures) }
         return files
+    }
+
+    /// Takes a picture that stays on the card.  No file comes to tell that it
+    /// was taken, so the card's count of remaining shots does: returns
+    /// whether it went down within `timeout`.
+    public func captureToCard(
+        timeout: Duration = .seconds(10), focusTimeout: Duration = .seconds(4),
+        focusPollInterval: Duration = .milliseconds(50), pollInterval: Duration = .milliseconds(100)
+    ) async throws -> Bool {
+        let before = properties[.mediaSlot1RemainingShots]?.currentValue.integerValue
+        try await fireShutter(focusTimeout: focusTimeout, focusPollInterval: focusPollInterval)
+        guard let before else { return false }
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            // The shot is already taken: a failed read only leaves it unconfirmed.
+            guard (try? await refreshProperties()) != nil else { return false }
+            if let now = properties[.mediaSlot1RemainingShots]?.currentValue.integerValue, now < before { return true }
+            try await Task.sleep(for: pollInterval)
+        }
+        return false
+    }
+
+    private func fireShutter(focusTimeout: Duration, focusPollInterval: Duration) async throws {
+        try await press(.shutterHalfPress)
+        var isFullyPressed = false
+        do {
+            // In autofocus, the half press focuses first: the camera won't
+            // release until it has (docs/HARDWARE_NOTES.md).
+            if isAutofocusing {
+                try await waitForFocus(timeout: focusTimeout, pollInterval: focusPollInterval)
+            }
+            try await press(.shutterFullPress)
+            isFullyPressed = true
+            try await Task.sleep(for: Self.shutterPressDuration)
+            try await release(.shutterFullPress)
+            isFullyPressed = false
+        } catch {
+            // Never leave the shutter pressed.
+            if isFullyPressed { try? await release(.shutterFullPress) }
+            try? await release(.shutterHalfPress)
+            throw error
+        }
+        try await release(.shutterHalfPress)
     }
 
     // MARK: - Captured images
@@ -387,6 +411,13 @@ extension SonyCamera {
     public var isAutofocusing: Bool {
         guard let mode = properties[.focusMode]?.currentValue else { return false }
         return mode != .unsigned(FocusModeValue.manual)
+    }
+
+    /// Video in AF-C focuses all the time, so moving the AF point is enough:
+    /// the camera reports no focus there for a half press to wait for (seen
+    /// on an A6700, 2026-11-30).
+    public var focusesContinuously: Bool {
+        isMovieMode && properties[.focusMode]?.currentValue == .unsigned(FocusModeValue.continuous)
     }
 
     /// Polls the camera's focus indication until it reports focus.  Throws
@@ -423,6 +454,7 @@ enum FocusIndication {
 /// Focus mode (`0x500A`) values the capture needs (the full set, with
 /// names, is `CaptureCore.FocusMode`, which this module can't see).
 enum FocusModeValue {
+    static let continuous: UInt64 = 0x8004
     static let manual: UInt64 = 0x0001
     /// AF-S and DMF focus once and report when they can't.
     static let singleShot: Set<UInt64> = [0x0002, 0x8006]

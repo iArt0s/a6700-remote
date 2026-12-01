@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var capture: CaptureModel?
     /// Set with `capture`; its dials are handed back when quitting.
     var camera: CameraModel?
+    /// Set with `capture`; its file is closed before quitting.
+    var mic: MicModel?
 
     override init() {
         // A bare Swift Package executable has no bundle name, so AppKit would
@@ -35,7 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// mid-transfer would leave its files only on the card.  Then the
     /// camera's dials are handed back, so the camera works on its own again.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard capture?.isCapturing == true || camera?.state == .connected else { return .terminateNow }
+        guard capture?.isCapturing == true || camera?.state == .connected || mic?.isRecording == true
+        else { return .terminateNow }
         let recording = camera?.camera.flatMap { $0.isConnected && $0.isRecording ? $0 : nil }
         if recording != nil, !Self.confirmsStopping() { return .terminateCancel }
         Task {
@@ -49,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return
                 }
             }
+            await mic?.stop()
             await capture?.waitUntilIdle()
             await camera?.handBackDials()
             sender.reply(toApplicationShouldTerminate: true)
@@ -90,6 +94,7 @@ struct CameraRemoteApp: App {
     @State private var movie: MovieModel
     @State private var waker: CameraWaker
     @State private var clips: ClipsModel
+    @State private var menu: MenuModel
 
     init() {
         let messages = MessageLog()
@@ -108,19 +113,29 @@ struct CameraRemoteApp: App {
         capture.isShutterInUse = { controls.isUsingShutter }
         capture.isRecallingPreset = { presets.isApplying }
         _presets = State(initialValue: presets)
-        _clips = State(initialValue: ClipsModel(cameraModel: camera, capture: capture))
+        let clips = ClipsModel(cameraModel: camera, capture: capture)
+        _clips = State(initialValue: clips)
+        let mic = MicModel(messages: messages)
+        mic.folder = { clips.folder }
         _waker = State(initialValue: CameraWaker { camera.state != .noCamera })
-        _movie = State(initialValue: MovieModel(cameraModel: camera, messages: messages))
+        let movie = MovieModel(cameraModel: camera, messages: messages, mic: mic)
+        let menu = MenuModel(cameraModel: camera, movie: movie)
+        movie.isMenuOpen = { menu.isOpen }
+        _movie = State(initialValue: movie)
+        _menu = State(initialValue: menu)
         let review = ReviewModel()
         let liveView = LiveViewModel()
         _liveView = State(initialValue: liveView)
+        menu.moveAFPoint = { x, y, camera in
+            controls.moveAFPoint(x: x, y: y, frames: liveView.cameraFrames, on: camera)
+        }
         let shortcutBindings = ShortcutBindings()
         _review = State(initialValue: review)
         _shortcutBindings = State(initialValue: shortcutBindings)
         _keyboardShortcuts = State(
             initialValue: KeyboardShortcuts(
                 camera: camera, capture: capture, controls: controls, bindings: shortcutBindings, review: review,
-                liveView: liveView, messages: messages))
+                liveView: liveView, messages: messages, menu: menu))
     }
 
     var body: some Scene {
@@ -134,6 +149,7 @@ struct CameraRemoteApp: App {
             .onAppear {
                 appDelegate.capture = capture
                 appDelegate.camera = camera
+                appDelegate.mic = movie.mic
                 keyboardShortcuts.install()
             }
         }
@@ -145,6 +161,9 @@ struct CameraRemoteApp: App {
         }
         Window("Clips on the Card", id: ClipsView.windowID) {
             ClipsView(model: clips)
+        }
+        Window("Camera Menu", id: MenuView.windowID) {
+            MenuView(model: menu, liveView: liveView, movie: movie, controls: controls)
         }
         Settings {
             SettingsView(settings: settings, shortcuts: shortcutBindings)

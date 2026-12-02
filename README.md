@@ -1,8 +1,8 @@
 # A6700 Remote
 
 Control a **Sony A6700** from a Mac over USB: live view, photo and video,
-presets, clips off the card, and turning the camera on and off without
-touching it. Free, native (SwiftUI), no Sony software needed.
+the camera's own menu, presets, clips off the card, a Mac microphone recorded
+beside the video, and turning the camera on and off without touching it. Free, native (SwiftUI), no Sony software needed.
 
 [По-русски](README.ru.md)
 
@@ -17,6 +17,11 @@ touching it. Free, native (SwiftUI), no Sony software needed.
 |---|---|
 | **Video** | Photo/Video switch, record and stop, REC light and timer from the camera's own report, format, frame rate, quality, exposure, video settings in presets |
 | **Clips** | A list of the clips on the card — first frame, date, length, size — and downloading the ones you pick, resumable, never overwriting, never deleting from the card |
+| **Camera Menu** | The camera's own menu in a window, driven by the mouse: click a setting or use the on-screen pad; *Save to Camera…* and *Recall M1–M4…* |
+| **Focus** | Click the live view or use the arrow keys to move the AF point; when the camera locks the focus area, the app says so |
+| **S-Log** | Log Shooting on and off from the Video section, through the camera's menu |
+| **Microphone** | Records a Mac microphone while video records: a lossless 32-bit WAV at the microphone's own rate, in the clips' folder, named by date and time |
+| **Photos** | *Save to*: each photo to the Mac and the card, or to the card only |
 | **Power** | *Turn Off* by command, *Turn On* over Bluetooth |
 | **Safety** | Mode, presets and power are blocked while recording; quitting asks first; lost connections are logged with battery and heat |
 
@@ -24,10 +29,13 @@ touching it. Free, native (SwiftUI), no Sony software needed.
 
 On one camera only: an A6700 on macOS 27 (Apple silicon), with a Viltrox 16mm
 F1.8, in November 2026. Recording, the clip list, downloading and the power
-cycle were checked on the camera; the logic has automated tests.
+cycle were checked on the camera, and in December 2026 clicking to focus in
+the Camera Menu, the microphone recording and *Card only* photos; the logic
+has automated tests.
 
 Not working or not checked: the aperture couldn't be set with that lens;
-S&Q; S-Log and picture profiles; clips over 4 GB; waking the camera with its
+S&Q; the S-Log switch and picture profiles; saving to and recalling the
+camera's memory slots; the microphone's sync with the video; clips over 4 GB; waking the camera with its
 power switch at OFF (it wakes only partly). **Other cameras are untested.**
 
 ## Setup
@@ -43,6 +51,8 @@ For *Turn On* / *Turn Off*:
    in the app and accept the pairing request on both.
 3. Leave the camera's power switch **ON** and use the app's buttons. Waking
    took about 11 seconds. The battery charged while the camera was off.
+
+The first time a microphone is chosen (Video › Mic), macOS asks to allow it.
 
 Quit other camera software: the camera takes one remote at a time.
 

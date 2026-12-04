@@ -148,11 +148,13 @@ struct ContentsTests {
         return (camera, transport)
     }
 
+    // A result returns at once; the long timeout only spares a busy CI
+    // machine, which once took over 2 s to deliver it.
     @Test func deletesByContentIDAndSlotAndWaitsForTheResult() async throws {
         let clip = CardClip(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)
         let (camera, transport) = try await deleting(status: Self.deleteAllowed, result: 1, clip: clip)
         defer { camera.disconnect() }
-        try await camera.delete(clip, timeout: .seconds(2))
+        try await camera.delete(clip, timeout: .seconds(60))
         #expect(transport.sent(.getExtDeviceProp).map(\.command.parameters) == [[0xE0F3]])
         #expect(transport.sent(.deleteContent).map(\.command.parameters) == [[7, 1]])
     }
@@ -160,7 +162,7 @@ struct ContentsTests {
     @Test func reportsAFailedOrSilentDelete() async throws {
         let clip = CardClip(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)
         let (failing, _) = try await deleting(status: Self.deleteAllowed, result: 2, clip: clip)
-        await #expect(throws: SonyCamera.ContentsError.deleteFailed) { try await failing.delete(clip, timeout: .seconds(2)) }
+        await #expect(throws: SonyCamera.ContentsError.deleteFailed) { try await failing.delete(clip, timeout: .seconds(60)) }
         failing.disconnect()
         let (silent, _) = try await deleting(status: Self.deleteAllowed, result: nil, clip: clip)
         await #expect(throws: SonyCamera.ContentsError.deleteUnconfirmed) {

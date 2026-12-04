@@ -5,6 +5,7 @@ import SwiftUI
 /// to download.
 struct ClipsView: View {
     @Bindable var model: ClipsModel
+    @State private var confirmsDelete = false
 
     static let windowID = "clips"
 
@@ -34,12 +35,15 @@ struct ClipsView: View {
                 Button(model.selection.count == model.clips.count ? "Select None" : "Select All") {
                     model.selection = model.selection.count == model.clips.count ? [] : Set(model.clips.map(\.id))
                 }
-                .disabled(model.clips.isEmpty || model.isDownloading)
+                .disabled(model.clips.isEmpty || model.isDownloading || model.isDeleting)
                 Text(model.message ?? (model.clips.isEmpty ? "" : model.blocked ?? "")).foregroundStyle(.secondary)
                 Spacer()
-                if model.isDownloading {
+                if model.isDownloading || model.isDeleting {
                     Button("Stop") { model.cancel() }
                 } else {
+                    Button("Delete \(model.selection.count)…", role: .destructive) { confirmsDelete = true }
+                        .disabled(model.selection.isEmpty || model.isBusy || model.blocked != nil)
+                        .help("Deletes the chosen clips from the camera's card")
                     Button("Download \(model.selection.count) (\(Self.size(model.selectedSize)))") { model.download() }
                         .keyboardShortcut(.defaultAction)
                         .disabled(model.selection.isEmpty || model.isBusy || model.blocked != nil)
@@ -49,8 +53,30 @@ struct ClipsView: View {
         }
         .frame(minWidth: 620, minHeight: 420)
         .preferredColorScheme(.dark)
+        .confirmationDialog(deleteTitle, isPresented: $confirmsDelete) {
+            Button("Delete from Card", role: .destructive) { model.deleteSelected() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(deleteMessage)
+        }
         .onAppear { model.load() }
         .onChange(of: model.blocked) { _, blocked in if blocked == nil, model.clips.isEmpty { model.load() } }
+    }
+
+    private var deleteTitle: String {
+        let count = model.selection.count
+        return "Delete \(count) clip\(count == 1 ? "" : "s") from the camera's card?"
+    }
+
+    private var deleteMessage: String {
+        let names = model.selectedClips.prefix(6).map(\.name).joined(separator: ", ")
+            + (model.selectedClips.count > 6 ? "…" : "")
+        let missing = model.selectedNotDownloaded
+        let warning =
+            missing == 0
+            ? "Every one of them is on this Mac."
+            : "\(missing) of them \(missing == 1 ? "isn't" : "aren't") on this Mac and will be lost."
+        return "\(names)\n\n\(warning) This can't be undone."
     }
 
     private func row(_ clip: CardClip) -> some View {
@@ -62,7 +88,7 @@ struct ClipsView: View {
                     set: { if $0 { model.selection.insert(clip.id) } else { model.selection.remove(clip.id) } })
             )
             .labelsHidden()
-            .disabled(model.isDownloading)
+            .disabled(model.isDownloading || model.isDeleting)
             Group {
                 if let image = model.thumbnails[clip.id] {
                     Image(nsImage: image).resizable().scaledToFill()

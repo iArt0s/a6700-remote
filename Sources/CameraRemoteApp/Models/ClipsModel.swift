@@ -15,6 +15,7 @@ final class ClipsModel {
     private(set) var progress: [CardClip.ID: Double] = [:]
     private(set) var isLoading = false
     private(set) var isDownloading = false
+    private(set) var isDeleting = false
     private(set) var message: String?
     var selection: Set<CardClip.ID> = []
     private(set) var folder: URL
@@ -34,7 +35,7 @@ final class ClipsModel {
             ?? URL.moviesDirectory.appending(path: "A6700 Remote", directoryHint: .isDirectory)
     }
 
-    var isBusy: Bool { isLoading || isDownloading }
+    var isBusy: Bool { isLoading || isDownloading || isDeleting }
     var selectedSize: UInt64 { clips.filter { selection.contains($0.id) }.reduce(0) { $0 + $1.size } }
 
     /// Why the card can't be read now.
@@ -131,6 +132,57 @@ final class ClipsModel {
                 }
             }
             message = "Downloaded \(chosen.count) clip\(chosen.count == 1 ? "" : "s")."
+        }
+    }
+
+    /// The chosen clips, for the confirmation.
+    var selectedClips: [CardClip] { clips.filter { selection.contains($0.id) } }
+
+    /// How many of the chosen clips aren't on this Mac.
+    var selectedNotDownloaded: Int { selectedClips.count { !downloaded.contains($0.id) } }
+
+    /// Deletes the chosen clips from the card, one at a time, each confirmed
+    /// by the camera; stops at the first that isn't, then re-reads the card.
+    func deleteSelected() {
+        guard !isBusy, blocked == nil, let camera = cameraModel.camera else { return }
+        let chosen = selectedClips
+        guard !chosen.isEmpty else { return }
+        isDeleting = true
+        message = nil
+        task = Task {
+            var deleted = 0
+            defer {
+                isDeleting = false
+                selection.subtract(chosen.map(\.id))
+                load()
+            }
+            for clip in chosen {
+                guard !Task.isCancelled, blocked == nil else {
+                    message = "Stopped after \(deleted) of \(chosen.count)."
+                    return
+                }
+                do {
+                    // Sony asks for 600 ms between deletes.
+                    if deleted > 0 { try await Task.sleep(for: .milliseconds(600)) }
+                    try await camera.delete(clip)
+                    deleted += 1
+                    Log.ptp.info("deleted \(clip.name, privacy: .public) from the card")
+                } catch is CancellationError {
+                    message = "Stopped after \(deleted) of \(chosen.count)."
+                    return
+                } catch SonyCamera.ContentsError.deleteNotAllowed {
+                    message = "The camera doesn't allow deleting now (\(deleted) of \(chosen.count) deleted)."
+                    return
+                } catch SonyCamera.ContentsError.deleteUnconfirmed {
+                    message = "The camera didn't confirm deleting \(clip.name); the list shows what's left."
+                    Log.ptp.error("delete of \(clip.name, privacy: .public) unconfirmed")
+                    return
+                } catch {
+                    report("\(clip.name) wasn't deleted (\(deleted) of \(chosen.count) deleted)", error)
+                    return
+                }
+            }
+            message = "Deleted \(deleted) clip\(deleted == 1 ? "" : "s") from the card."
         }
     }
 

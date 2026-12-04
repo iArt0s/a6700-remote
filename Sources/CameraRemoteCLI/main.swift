@@ -11,6 +11,8 @@ let usage = """
     usage: camera-remote-cli <command> [arguments]
 
       props [CODE…]               print properties (all, or the given hex codes)
+      prop CODE                   read one property with SDIO_GetExtDeviceProp (0x9251), raw
+      operations                  list the operations and events the camera supports (GetDeviceInfo)
       dump DIR                    save the raw handshake and property datasets
       events SECONDS              log every event the camera sends
       set CODE VALUE [--force]    set a property (hex code; decimal or 0x value) to a value the
@@ -30,6 +32,8 @@ let usage = """
 /// A parsed command line, validated before anything talks to the camera.
 enum Command {
     case props([SonyPropertyCode])
+    case operations
+    case prop(SonyPropertyCode)
     case dump(URL)
     case events(seconds: Double)
     case set(SonyPropertyCode, Int64, force: Bool)
@@ -52,6 +56,11 @@ enum Command {
             let codes = rest.compactMap(Self.parseCode)
             guard codes.count == rest.count else { throw ProbeError(usage) }
             self = .props(codes)
+        case ("prop", 1):
+            guard let code = Self.parseCode(rest[0]) else { throw ProbeError(usage) }
+            self = .prop(code)
+        case ("operations", 0):
+            self = .operations
         case ("dump", 1):
             self = .dump(URL(fileURLWithPath: rest[0]))
         case ("events", 1):
@@ -144,6 +153,8 @@ func run(_ command: Command) async throws {
 
     switch command {
     case .props(let codes): probe.printProperties(codes)
+    case .operations: try await probe.printOperations()
+    case .prop(let code): try await probe.printProperty(code)
     case .dump(let directory): try await probe.dump(to: directory)
     case .events(let seconds): try await Task.sleep(for: .seconds(seconds))
     case .set(let code, let value, let force): try await probe.set(code, to: value, force: force)

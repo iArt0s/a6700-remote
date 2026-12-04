@@ -49,6 +49,40 @@ final class Probe {
         }
     }
 
+    /// The standard PTP GetDeviceInfo (0x1001): read only, every PTP
+    /// device answers it.  Prints the operations and events it lists.
+    func printOperations() async throws {
+        let data = try await camera.transport.send(PTPCommand(PTPOperationCode(rawValue: 0x1001)))
+        var offset = 2 + 4 + 2  // standard version, vendor extension ID and version
+        func u8() throws -> Int {
+            guard offset < data.count else { throw ProbeError("DeviceInfo ended early") }
+            defer { offset += 1 }
+            return Int(data[data.startIndex + offset])
+        }
+        func u16() throws -> UInt16 { UInt16(try u8()) | UInt16(try u8()) << 8 }
+        func u32() throws -> Int { Int(try u16()) | Int(try u16()) << 16 }
+        func skipString() throws { offset += 2 * (try u8()) }
+        func codes() throws -> [UInt16] {
+            let count = try u32()
+            guard count <= 4096 else { throw ProbeError("DeviceInfo has an implausible list") }
+            return try (0..<count).map { _ in try u16() }
+        }
+        try skipString()  // vendor extension description
+        offset += 2  // functional mode
+        let operations = try codes()
+        let events = try codes()
+        print("operations (\(operations.count)): " + operations.map { String(format: "0x%04X", $0) }.joined(separator: " "))
+        print("events (\(events.count)): " + events.map { String(format: "0x%04X", $0) }.joined(separator: " "))
+    }
+
+    /// Reads one property with SDIO_GetExtDeviceProp (0x9251), read only,
+    /// and prints the camera's answer as it came.
+    func printProperty(_ code: SonyPropertyCode) async throws {
+        let (response, data) = try await camera.transport.exchange(
+            PTPCommand(PTPOperationCode(rawValue: 0x9251), UInt32(code.rawValue)))
+        print("\(code): response \(response.code), \(data.count) bytes: " + data.map { String(format: "%02X", $0) }.joined(separator: " "))
+    }
+
     func dump(to directory: URL) async throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let info = try await camera.fetchExtendedDeviceInfo()

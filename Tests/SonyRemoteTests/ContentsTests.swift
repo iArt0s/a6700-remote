@@ -126,6 +126,69 @@ struct ContentsTests {
         #expect(sent == expected)
     }
 
+    /// What the A6700 answered for 0xE0F3 on firmware 2.00: enabled, 1.
+    private static let deleteAllowed = Data([0xF3, 0xE0, 2, 0, 0, 1, 0, 1, 2, 0, 0, 0, 0])
+
+    private func deleting(status: Data, result: UInt32?, clip: CardClip) async throws -> (SonyCamera, FakeTransport) {
+        let (camera, transport) = try await connect(pages: [])
+        let answer = transport.respond
+        transport.respond = { [unowned transport] command, data in
+            switch command.operation {
+            case .getExtDeviceProp: return (PTPResponse(code: .ok), status)
+            case .deleteContent:
+                if let result {
+                    Task { @MainActor in
+                        transport.emit(PTPEvent(code: .deleteContentResult, parameters: [result, clip.id, 1]))
+                    }
+                }
+                return (PTPResponse(code: .ok), Data())
+            default: return try answer(command, data)
+            }
+        }
+        return (camera, transport)
+    }
+
+    @Test func deletesByContentIDAndSlotAndWaitsForTheResult() async throws {
+        let clip = CardClip(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)
+        let (camera, transport) = try await deleting(status: Self.deleteAllowed, result: 1, clip: clip)
+        defer { camera.disconnect() }
+        try await camera.delete(clip, timeout: .seconds(2))
+        #expect(transport.sent(.getExtDeviceProp).map(\.command.parameters) == [[0xE0F3]])
+        #expect(transport.sent(.deleteContent).map(\.command.parameters) == [[7, 1]])
+    }
+
+    @Test func reportsAFailedOrSilentDelete() async throws {
+        let clip = CardClip(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)
+        let (failing, _) = try await deleting(status: Self.deleteAllowed, result: 2, clip: clip)
+        await #expect(throws: SonyCamera.ContentsError.deleteFailed) { try await failing.delete(clip, timeout: .seconds(2)) }
+        failing.disconnect()
+        let (silent, _) = try await deleting(status: Self.deleteAllowed, result: nil, clip: clip)
+        await #expect(throws: SonyCamera.ContentsError.deleteUnconfirmed) {
+            try await silent.delete(clip, timeout: .milliseconds(50))
+        }
+        silent.disconnect()
+    }
+
+    @Test func sendsNoDeleteWhenTheCameraDoesNotAllowIt() async throws {
+        let clip = CardClip(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)
+        var disallowed = Self.deleteAllowed
+        disallowed[7] = 0
+        for status in [disallowed, Data()] {
+            let (camera, transport) = try await deleting(status: status, result: 1, clip: clip)
+            await #expect(throws: SonyCamera.ContentsError.deleteNotAllowed) { try await camera.delete(clip) }
+            #expect(transport.sent(.deleteContent).isEmpty)
+            camera.disconnect()
+        }
+    }
+
+    @Test func deletesNothingWhileRecording() async throws {
+        let (camera, transport) = try await connect(pages: [], recording: 1)
+        defer { camera.disconnect() }
+        let clip = CardClip(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)
+        await #expect(throws: SonyCamera.ContentsError.recording) { try await camera.delete(clip) }
+        #expect(transport.sent(.deleteContent).isEmpty && transport.sent(.getExtDeviceProp).isEmpty)
+    }
+
     /// Seen on the A6700: busy for a moment after reading a file's parts.
     @Test(arguments: [(2, true), (3, false)]) func retriesABusyCameraOnlyAFewTimes(busy: Int, succeeds: Bool) async throws {
         let (camera, transport) = try await connect(pages: [])

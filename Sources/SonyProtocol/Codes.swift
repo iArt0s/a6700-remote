@@ -37,6 +37,11 @@ public struct PTPOperationCode: PTPCode {
     public static let getContentsInfoList = Self(rawValue: 0x923C)
     public static let getContentsData = Self(rawValue: 0x923D)
     public static let getContentsCompressed = Self(rawValue: 0x923E)
+    /// Deletes one content: (contentID, slot); the result comes as
+    /// `deleteContentResult`.  Listed by the A6700 on firmware 2.00.
+    public static let deleteContent = Self(rawValue: 0x9250)
+    /// Reads one property, including some `getAllExtDevicePropInfo` leaves out.
+    public static let getExtDeviceProp = Self(rawValue: 0x9251)
     /// The camera's own screen as a PNG. Only ever send it while `osdImageMode` reads 1.
     public static let getOSDImage = Self(rawValue: 0x9238)
 
@@ -98,6 +103,8 @@ public struct PTPEventCode: PTPCode {
     public static let propertiesChanged = Self(rawValue: 0xC203)
     public static let captured = Self(rawValue: 0xC206)
     public static let displayListChanged = Self(rawValue: 0xC20F)
+    /// (result: 1 OK, 2 status error; contentID; slot).
+    public static let deleteContentResult = Self(rawValue: 0xC240)
 
     public static let names: [Self: String] = [
         .objectAdded: "ObjectAdded",
@@ -105,6 +112,7 @@ public struct PTPEventCode: PTPCode {
         .propertiesChanged: "PropertiesChanged",
         .captured: "Captured",
         .displayListChanged: "DisplayListChanged",
+        .deleteContentResult: "DeleteContentResult",
     ]
 }
 

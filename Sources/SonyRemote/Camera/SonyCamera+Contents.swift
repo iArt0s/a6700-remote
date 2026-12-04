@@ -29,6 +29,62 @@ extension SonyCamera {
         /// The list's paging doesn't move on.
         case stuck
         case noDuration
+        /// The camera doesn't allow deleting from the card now.
+        case deleteNotAllowed
+        /// The camera reported the delete failed.
+        case deleteFailed
+        /// No result came: the clip may or may not be gone.
+        case deleteUnconfirmed
+    }
+
+    /// DeleteContent Operation Enable Status (SLOT1), `0xE0F3`: only read with
+    /// `getExtDeviceProp`, the full property list leaves it out.
+    static let deleteStatusSlot1: UInt16 = 0xE0F3
+
+    /// Whether the camera allows deleting from the card now.
+    public func canDeleteFromCard() async throws -> Bool {
+        let (response, data) = try await transport.exchange(
+            PTPCommand(.getExtDeviceProp, UInt32(Self.deleteStatusSlot1)))
+        // Code, UINT8 type, get only, enabled, reserved, current value.
+        guard response.code == .ok, data.count >= 8,
+            data.prefix(4) == Data([0xF3, 0xE0, 0x02, 0x00])
+        else { return false }
+        let bytes = Array(data)
+        return bytes[5] == 1 && bytes[7] == 1
+    }
+
+    /// Deletes `clip` from the card and waits for the camera to report it.
+    /// Never while recording, and only when the camera allows it.  Leave
+    /// 600 ms between deletes (Sony's reference).
+    public func delete(_ clip: CardClip, timeout: Duration = .seconds(15)) async throws {
+        guard !isRecording else { throw ContentsError.recording }
+        guard try await canDeleteFromCard() else { throw ContentsError.deleteNotAllowed }
+        let events = transport.subscribeToEvents()
+        guard !isRecording else { throw ContentsError.recording }
+        try await transport.send(PTPCommand(.deleteContent, clip.id, Self.slot))
+        // Both racers end on their own: the stream when cancelled, the sleep
+        // when cancelled, so the group never waits on one left running.
+        let outcome = try await withThrowingTaskGroup(of: UInt32?.self) { group in
+            group.addTask {
+                for await event in events where event.code == .deleteContentResult && event.parameters.count >= 2
+                    && event.parameters[1] == clip.id
+                {
+                    return event.parameters[0]
+                }
+                return nil
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            defer { group.cancelAll() }
+            return try await group.next() ?? nil
+        }
+        switch outcome {
+        case 1: return
+        case nil: throw ContentsError.deleteUnconfirmed
+        default: throw ContentsError.deleteFailed
+        }
     }
 
     private static let slot: UInt32 = 1

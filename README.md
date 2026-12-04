@@ -16,7 +16,7 @@ beside the video, and turning the camera on and off without touching it. Free, n
 | | |
 |---|---|
 | **Video** | Photo/Video switch, record and stop, REC light and timer from the camera's own report, format, frame rate, quality, exposure, video settings in presets |
-| **Clips** | A list of the clips on the card — first frame, date, length, size — and downloading the ones you pick, resumable, never overwriting, never deleting from the card |
+| **Clips** | A list of the clips on the card — first frame, date, length, size — and downloading the ones you pick, resumable, never overwriting; deleting the ones you pick from the card, after a confirmation that says which aren't on the Mac yet |
 | **Camera Menu** | The camera's own menu in a window, driven by the mouse: click a setting or use the on-screen pad; *Save to Camera…* and *Recall M1–M4…* |
 | **Focus** | Click the live view or use the arrow keys to move the AF point; when the camera locks the focus area, the app says so |
 | **S-Log** | Log Shooting on and off from the Video section, through the camera's menu |
@@ -30,7 +30,8 @@ beside the video, and turning the camera on and off without touching it. Free, n
 On one camera only: an A6700 on macOS 27 (Apple silicon), with a Viltrox 16mm
 F1.8, in November 2026. Recording, the clip list, downloading and the power
 cycle were checked on the camera, and in December 2026 clicking to focus in
-the Camera Menu, the microphone recording and *Card only* photos; the logic
+the Camera Menu, the microphone recording, *Card only* photos and deleting a
+clip from the card; the logic
 has automated tests.
 
 Not working or not checked: the aperture couldn't be set with that lens;

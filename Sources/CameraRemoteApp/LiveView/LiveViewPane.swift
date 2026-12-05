@@ -88,7 +88,7 @@ private struct LiveFrame: View {
 /// Shows an image, and focus-peaking marks over it, by swapping layers'
 /// contents: no SwiftUI image pipeline per frame, and the marks change in
 /// the same transaction as the frame they belong to.
-private struct LayerImage: NSViewRepresentable {
+struct LayerImage: NSViewRepresentable {
     let image: CGImage?
     let marks: CGImage?
 

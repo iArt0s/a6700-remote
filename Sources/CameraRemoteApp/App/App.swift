@@ -95,6 +95,7 @@ struct CameraRemoteApp: App {
     @State private var waker: CameraWaker
     @State private var clips: ClipsModel
     @State private var menu: MenuModel
+    @State private var videoOut = VideoOut()
 
     init() {
         let messages = MessageLog()
@@ -145,6 +146,7 @@ struct CameraRemoteApp: App {
                 controls: controls, zoomPositions: zoomPositions, review: review, presets: presetContext, movie: movie,
                 waker: waker, clips: clips
             )
+            .environment(videoOut)
             .frame(minWidth: Layout.minimumWindowSize.width, minHeight: Layout.minimumWindowSize.height)
             .onAppear {
                 appDelegate.capture = capture
@@ -162,6 +164,11 @@ struct CameraRemoteApp: App {
         Window("Clips on the Card", id: ClipsView.windowID) {
             ClipsView(model: clips)
         }
+        Window("A6700 Video Out", id: VideoOut.windowID) {
+            VideoOutView(liveView: liveView, videoOut: videoOut)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1280, height: 720)
         Window("Camera Menu", id: MenuView.windowID) {
             MenuView(model: menu, liveView: liveView, movie: movie, controls: controls)
         }

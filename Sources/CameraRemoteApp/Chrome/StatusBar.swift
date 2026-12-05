@@ -11,6 +11,8 @@ struct StatusBar: View {
     let clips: ClipsModel
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(VideoOut.self) private var videoOut
 
     var body: some View {
         HStack(spacing: 16) {
@@ -35,6 +37,14 @@ struct StatusBar: View {
                 }
                 Button("Menu…") { openWindow(id: MenuView.windowID) }
                     .help("Shows the camera's screen, with buttons to move around its menu")
+                Toggle(
+                    "Video Out",
+                    isOn: Binding(
+                        get: { videoOut.isOpen },
+                        set: { $0 ? openWindow(id: VideoOut.windowID) : dismissWindow(id: VideoOut.windowID) })
+                )
+                .toggleStyle(.button)
+                .help("A window with only the live view, for OBS to capture and pass on as its Virtual Camera")
                 Button("Clips…") { openWindow(id: ClipsView.windowID) }
                     .help("Choose clips on the card to download")
                 PresetButton(context: presets)

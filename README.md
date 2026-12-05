@@ -22,6 +22,7 @@ beside the video, and turning the camera on and off without touching it. Free, n
 | **S-Log** | Log Shooting on and off from the Video section, through the camera's menu |
 | **Microphone** | Records a Mac microphone while video records: a lossless 32-bit WAV at the microphone's own rate, in the clips' folder, named by date and time |
 | **Photos** | *Save to*: each photo to the Mac and the card, or to the card only |
+| **Video Out** | A window with the bare live view, for OBS to capture (*macOS Screen Capture → Window Capture*) and pass on to other apps as its Virtual Camera. Live-view quality, no sound |
 | **Power** | *Turn Off* by command, *Turn On* over Bluetooth |
 | **Safety** | Mode, presets and power are blocked while recording; quitting asks first; lost connections are logged with battery and heat |
 
@@ -30,8 +31,8 @@ beside the video, and turning the camera on and off without touching it. Free, n
 On one camera only: an A6700 on macOS 27 (Apple silicon), with a Viltrox 16mm
 F1.8, in November 2026. Recording, the clip list, downloading and the power
 cycle were checked on the camera, and in December 2026 clicking to focus in
-the Camera Menu, the microphone recording, *Card only* photos and deleting a
-clip from the card; the logic
+the Camera Menu, the microphone recording, *Card only* photos, deleting a
+clip from the card and Video Out through OBS's Virtual Camera; the logic
 has automated tests.
 
 Not working or not checked: the aperture couldn't be set with that lens;

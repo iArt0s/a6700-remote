@@ -11,13 +11,19 @@ struct ContentsTests {
 
     /// One listing entry as the A6700 lays it out.
     private func entry(_ id: UInt32, _ path: String, size: UInt64, created: UInt64, type: UInt32 = 4) -> Data {
+        entry(id, files: [(5, path, size)], created: created, type: type)
+    }
+
+    private func entry(_ id: UInt32, files: [(UInt32, String, UInt64)], created: UInt64, type: UInt32) -> Data {
         var d = Data()
         for v in [type, id, 0, 0, 0, 0, 0] as [UInt32] { d += le(v) }
         for _ in 0..<4 { d += le(created) }
-        for v in [0, 0, 0, 0, 1] as [UInt32] { d += le(v) }
-        let name = Data(path.utf8) + [0]
-        d += le(UInt32(5)) + le(UInt32(name.count)) + name + le(UInt32(0xB982)) + le(size) + Data(count: 32)
-        d += le(UInt32(0)) + le(UInt32(1)) + Data(count: 0x4C) + le(UInt32(1)) + Data(count: 16)
+        for v in [0, 0, 0, 0, UInt32(files.count)] as [UInt32] { d += le(v) }
+        for (fileID, path, size) in files {
+            let name = Data(path.utf8) + [0]
+            d += le(fileID) + le(UInt32(name.count)) + name + le(UInt32(0xB982)) + le(size) + Data(count: 32)
+            d += le(UInt32(0)) + le(UInt32(1)) + Data(count: 0x4C) + le(UInt32(1)) + Data(count: 16)
+        }
         return d
     }
 
@@ -60,17 +66,23 @@ struct ContentsTests {
         return (camera, transport)
     }
 
-    @Test func listsOnlyClips() async throws {
+    /// The A6700 lists RAW+JPEG as one content with two files.
+    @Test func listsPhotosAndClips() async throws {
+        let raw = "A:/DCIM/100MSDCF/DSC00456.ARW"
         let page = list([
-            entry(1, "A:/DCIM/100MSDCF/DSC1.JPG", size: 9, created: 1, type: 1),
+            entry(1, files: [(1, "A:/DCIM/100MSDCF/DSC00456.JPG", 9), (2, raw, 20)], created: 1, type: 1),
             entry(2, "A:/PRIVATE/M4ROOT/CLIP/C0010.MP4", size: 5_000_000_000, created: 1_795_980_552_000),
+            entry(3, "A:/DCIM/100MSDCF/DSC00457.JPG", size: 7, created: 2, type: 1),
+            entry(4, "A:/PRIVATE/M4ROOT/CLIP/C0010M01.XML", size: 1, created: 3),
         ])
         let (camera, transport) = try await connect(pages: [page])
         defer { camera.disconnect() }
-        let clips = try await camera.listClips()
-        #expect(clips.map(\.name) == ["C0010.MP4"])
-        #expect(clips.first?.size == 5_000_000_000)
-        #expect(clips.first?.id == 2)
+        let items = try await camera.listCard()
+        #expect(items.map(\.name) == ["DSC00456", "C0010.MP4", "DSC00457.JPG"])
+        #expect(items.map(\.kind) == [.photo, .video, .photo])
+        #expect(items.map(\.size) == [29, 5_000_000_000, 7])
+        #expect(items[0].files.map(\.fileID) == [1, 2])
+        #expect(items[0].thumbnailFile.name == "DSC00456.ARW")
         // Any other parameters crash the A6700.
         #expect(transport.sent(.getContentsInfoList).map(\.command.parameters) == [[0, 0, 100, 1, 0]])
     }
@@ -80,7 +92,7 @@ struct ContentsTests {
         let second = list([entry(101, "A:/C101.MP4", size: 1, created: 101)])
         let (camera, transport) = try await connect(pages: [first, second])
         defer { camera.disconnect() }
-        #expect(try await camera.listClips().count == 101)
+        #expect(try await camera.listCard().count == 101)
         #expect(transport.sent(.getContentsInfoList).last?.command.parameters == [100, 0, 100, 1, 0])
     }
 
@@ -88,27 +100,27 @@ struct ContentsTests {
     @Test func asksNothingMoreOfAnEmptyCard() async throws {
         let (camera, transport) = try await connect(pages: [], dates: 0)
         defer { camera.disconnect() }
-        #expect(try await camera.listClips().isEmpty)
+        #expect(try await camera.listCard().isEmpty)
         #expect(transport.sent(.getContentsInfoList).isEmpty)
     }
 
     @Test func touchesNothingWhileRecording() async throws {
         let (camera, transport) = try await connect(pages: [], recording: 1)
         defer { camera.disconnect() }
-        await #expect(throws: SonyCamera.ContentsError.recording) { try await camera.listClips() }
+        await #expect(throws: SonyCamera.ContentsError.recording) { try await camera.listCard() }
         #expect(transport.sent(.getCapturedDateList).isEmpty)
     }
 
     @Test func refusesATruncatedList() async throws {
         let (camera, _) = try await connect(pages: [list([entry(1, "A:/C1.MP4", size: 1, created: 1)]).dropLast(9)])
         defer { camera.disconnect() }
-        await #expect(throws: ProtocolError.self) { try await camera.listClips() }
+        await #expect(throws: ProtocolError.self) { try await camera.listCard() }
     }
 
     @Test func readsTheDuration() async throws {
         let (camera, _) = try await connect(pages: [], file: movie)
         defer { camera.disconnect() }
-        let clip = CardClip(id: 2, fileID: 5, name: "C.MP4", size: UInt64(movie.count), created: .now)
+        let clip = CardFile(id: 2, fileID: 5, name: "C.MP4", size: UInt64(movie.count), created: .now)
         #expect(try await camera.duration(of: clip) == 2.4)
     }
 
@@ -116,7 +128,7 @@ struct ContentsTests {
         let file = Data((0..<10).map { UInt8($0) })
         let (camera, transport) = try await connect(pages: [], file: file)
         defer { camera.disconnect() }
-        let clip = CardClip(id: 2, fileID: 5, name: "C.MP4", size: 10, created: .now)
+        let clip = CardFile(id: 2, fileID: 5, name: "C.MP4", size: 10, created: .now)
         var got = Data()
         try await camera.download(clip, from: 3, chunkSize: 4) { got += $0 }
         #expect(got == file.dropFirst(3))
@@ -129,7 +141,11 @@ struct ContentsTests {
     /// What the A6700 answered for 0xE0F3 on firmware 2.00: enabled, 1.
     private static let deleteAllowed = Data([0xF3, 0xE0, 2, 0, 0, 1, 0, 1, 2, 0, 0, 0, 0])
 
-    private func deleting(status: Data, result: UInt32?, clip: CardClip) async throws -> (SonyCamera, FakeTransport) {
+    private static func clip7() throws -> CardItem {
+        try #require(CardItem(id: 7, files: [CardFile(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)]))
+    }
+
+    private func deleting(status: Data, result: UInt32?, clip: CardItem) async throws -> (SonyCamera, FakeTransport) {
         let (camera, transport) = try await connect(pages: [])
         let answer = transport.respond
         transport.respond = { [unowned transport] command, data in
@@ -151,7 +167,7 @@ struct ContentsTests {
     // A result returns at once; the long timeout only spares a busy CI
     // machine, which once took over 2 s to deliver it.
     @Test func deletesByContentIDAndSlotAndWaitsForTheResult() async throws {
-        let clip = CardClip(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)
+        let clip = try Self.clip7()
         let (camera, transport) = try await deleting(status: Self.deleteAllowed, result: 1, clip: clip)
         defer { camera.disconnect() }
         try await camera.delete(clip, timeout: .seconds(60))
@@ -160,7 +176,7 @@ struct ContentsTests {
     }
 
     @Test func reportsAFailedOrSilentDelete() async throws {
-        let clip = CardClip(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)
+        let clip = try Self.clip7()
         let (failing, _) = try await deleting(status: Self.deleteAllowed, result: 2, clip: clip)
         await #expect(throws: SonyCamera.ContentsError.deleteFailed) { try await failing.delete(clip, timeout: .seconds(60)) }
         failing.disconnect()
@@ -172,7 +188,7 @@ struct ContentsTests {
     }
 
     @Test func sendsNoDeleteWhenTheCameraDoesNotAllowIt() async throws {
-        let clip = CardClip(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)
+        let clip = try Self.clip7()
         var disallowed = Self.deleteAllowed
         disallowed[7] = 0
         for status in [disallowed, Data()] {
@@ -186,7 +202,7 @@ struct ContentsTests {
     @Test func deletesNothingWhileRecording() async throws {
         let (camera, transport) = try await connect(pages: [], recording: 1)
         defer { camera.disconnect() }
-        let clip = CardClip(id: 7, fileID: 5, name: "C0007.MP4", size: 1, created: .now)
+        let clip = try Self.clip7()
         await #expect(throws: SonyCamera.ContentsError.recording) { try await camera.delete(clip) }
         #expect(transport.sent(.deleteContent).isEmpty && transport.sent(.getExtDeviceProp).isEmpty)
     }
@@ -202,7 +218,7 @@ struct ContentsTests {
             left -= 1
             return left >= 0 ? (PTPResponse(code: .deviceBusy), Data()) : (PTPResponse(code: .ok), Data([1]))
         }
-        let clip = CardClip(id: 2, fileID: 5, name: "C.MP4", size: 1, created: .now)
+        let clip = CardFile(id: 2, fileID: 5, name: "C.MP4", size: 1, created: .now)
         let result = try? await camera.thumbnail(of: clip)
         #expect((result == Data([1])) == succeeds)
         #expect(transport.sent(.getContentsCompressed).count == 3)

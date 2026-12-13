@@ -16,7 +16,7 @@ beside the video, and turning the camera on and off without touching it. Free, n
 | | |
 |---|---|
 | **Video** | Photo/Video switch, record and stop, REC light and timer from the camera's own report, format, frame rate, quality, exposure, video settings in presets |
-| **Clips** | A list of the clips on the card — first frame, date, length, size — and downloading the ones you pick, resumable, never overwriting; deleting the ones you pick from the card, after a confirmation that says which aren't on the Mac yet |
+| **Card** | The photos or the videos on the card, one switch between them — picture, date, length or format, size — and downloading the ones you pick, resumable, never overwriting; deleting the ones you pick from the card, after a confirmation that says which aren't on the Mac yet |
 | **Camera Menu** | The camera's own menu in a window, driven by the mouse: click a setting or use the on-screen pad; *Save to Camera…* and *Recall M1–M4…* |
 | **Focus** | Click the live view or use the arrow keys to move the AF point; when the camera locks the focus area, the app says so |
 | **S-Log** | Log Shooting on and off from the Video section, through the camera's menu |

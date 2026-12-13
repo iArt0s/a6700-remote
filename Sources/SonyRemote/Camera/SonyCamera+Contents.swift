@@ -1,8 +1,9 @@
 import Foundation
 import SonyProtocol
 
-/// A movie on the camera's card.
-public struct CardClip: Identifiable, Hashable, Sendable {
+/// One file on the camera's card.
+public struct CardFile: Hashable, Sendable {
+    /// The content it belongs to; a photo's RAW and JPEG share it.
     public let id: UInt32
     public let fileID: UInt16
     public let name: String
@@ -19,7 +20,47 @@ public struct CardClip: Identifiable, Hashable, Sendable {
     }
 }
 
-/// Reading clips off the card in remote mode.  Only reads, and only with the
+/// What the camera lists as one thing: a clip, or a photo with every file it
+/// was saved as — RAW and JPEG share one content ID, and are deleted as one.
+public struct CardItem: Identifiable, Hashable, Sendable {
+    public enum Kind: String, CaseIterable, Sendable { case photo, video }
+
+    public let id: UInt32
+    public let kind: Kind
+    /// Never empty.
+    public let files: [CardFile]
+
+    public init?(id: UInt32, files: [CardFile]) {
+        let known = files.filter { Self.kind(of: $0.name) != nil }
+        guard let first = known.first, let kind = Self.kind(of: first.name) else { return nil }
+        self.id = id
+        self.kind = kind
+        self.files = known.filter { Self.kind(of: $0.name) == kind }
+    }
+
+    public var created: Date { files[0].created }
+    public var size: UInt64 { files.reduce(0) { $0 + $1.size } }
+    /// `C0010.MP4`, or `DSC00456` for a photo in several files.
+    public var name: String {
+        files.count == 1 ? files[0].name : (files[0].name as NSString).deletingPathExtension
+    }
+    /// The RAW's thumbnail is a JPEG; a HEIF's is a HEIF.
+    public var thumbnailFile: CardFile { files.first(where: \.isRAW) ?? files[0] }
+
+    private static func kind(of name: String) -> Kind? {
+        switch (name as NSString).pathExtension.uppercased() {
+        case "MP4": .video
+        case "JPG", "ARW", "HIF": .photo
+        default: nil
+        }
+    }
+}
+
+extension CardFile {
+    public var isRAW: Bool { name.uppercased().hasSuffix(".ARW") }
+}
+
+/// Reading files off the card in remote mode.  Only reads, and only with the
 /// parameters alpha2go uses: a guessed 0x923C crashes the A6700.
 extension SonyCamera {
     public enum ContentsError: Error, Equatable, Sendable {
@@ -33,7 +74,7 @@ extension SonyCamera {
         case deleteNotAllowed
         /// The camera reported the delete failed.
         case deleteFailed
-        /// No result came: the clip may or may not be gone.
+        /// No result came: the item may or may not be gone.
         case deleteUnconfirmed
     }
 
@@ -53,21 +94,22 @@ extension SonyCamera {
         return bytes[5] == 1 && bytes[7] == 1
     }
 
-    /// Deletes `clip` from the card and waits for the camera to report it.
+    /// Deletes `item`, with all its files, from the card and waits for the
+    /// camera to report it.
     /// Never while recording, and only when the camera allows it.  Leave
     /// 600 ms between deletes (Sony's reference).
-    public func delete(_ clip: CardClip, timeout: Duration = .seconds(15)) async throws {
+    public func delete(_ item: CardItem, timeout: Duration = .seconds(15)) async throws {
         guard !isRecording else { throw ContentsError.recording }
         guard try await canDeleteFromCard() else { throw ContentsError.deleteNotAllowed }
         let events = transport.subscribeToEvents()
         guard !isRecording else { throw ContentsError.recording }
-        try await transport.send(PTPCommand(.deleteContent, clip.id, Self.slot))
+        try await transport.send(PTPCommand(.deleteContent, item.id, Self.slot))
         // Both racers end on their own: the stream when cancelled, the sleep
         // when cancelled, so the group never waits on one left running.
         let outcome = try await withThrowingTaskGroup(of: UInt32?.self) { group in
             group.addTask {
                 for await event in events where event.code == .deleteContentResult && event.parameters.count >= 2
-                    && event.parameters[1] == clip.id
+                    && event.parameters[1] == item.id
                 {
                     return event.parameters[0]
                 }
@@ -90,12 +132,15 @@ extension SonyCamera {
     private static let slot: UInt32 = 1
     private static let pageSize: UInt32 = 100
 
-    public func listClips() async throws -> [CardClip] {
+    /// The photos and clips on the card.
+    public func listCard() async throws -> [CardItem] {
         guard !isRecording else { throw ContentsError.recording }
         // With an empty card 0x923C never answers, so the dates go first.
         let dates = try await sendContents(PTPCommand(.getCapturedDateList, Self.slot), timeout: .seconds(20))
         guard dates.prefix(4).contains(where: { $0 != 0 }) else { return [] }
-        var clips: [CardClip] = []
+        var order: [UInt32] = []
+        var files: [UInt32: [CardFile]] = [:]
+        func items() -> [CardItem] { order.compactMap { id in files[id].flatMap { CardItem(id: id, files: $0) } } }
         var cursor: UInt64 = 0
         while true {
             try Task.checkCancellation()
@@ -105,29 +150,31 @@ extension SonyCamera {
                     PTPCommand(
                         .getContentsInfoList, UInt32(truncatingIfNeeded: cursor), UInt32(cursor >> 32), Self.pageSize,
                         Self.slot, 0), timeout: .seconds(20)))
-            for file in page.files where file.path.uppercased().hasSuffix(".MP4") {
-                guard !clips.contains(where: { $0.id == file.contentID }) else { continue }
-                clips.append(
-                    CardClip(
+            for file in page.files {
+                if files[file.contentID] == nil { order.append(file.contentID) }
+                // Pages can overlap.
+                guard files[file.contentID]?.contains(where: { $0.fileID == file.fileID }) != true else { continue }
+                files[file.contentID, default: []].append(
+                    CardFile(
                         id: file.contentID, fileID: file.fileID, name: (file.path as NSString).lastPathComponent,
                         size: file.size, created: Date(timeIntervalSince1970: Double(file.createdLocal) / 1000)))
             }
-            guard page.count >= Self.pageSize else { return clips }
+            guard page.count >= Self.pageSize else { return items() }
             guard page.cursor > cursor else { throw ContentsError.stuck }
             cursor = page.cursor
         }
     }
 
-    /// The clip's first frame: a 160 × 120 JPEG.
-    public func thumbnail(of clip: CardClip) async throws -> Data {
+    /// A small picture: a clip's first frame and a RAW's are 160 × 120 JPEGs.
+    public func thumbnail(of file: CardFile) async throws -> Data {
         guard !isRecording else { throw ContentsError.recording }
         return try await sendContents(
-            PTPCommand(.getContentsCompressed, clip.id, Self.slot << 24 | UInt32(clip.fileID), 1))
+            PTPCommand(.getContentsCompressed, file.id, Self.slot << 24 | UInt32(file.fileID), 1))
     }
 
     /// Seconds, from the file's movie header: it's found by hopping over the
     /// boxes before it, so only a few bytes of even a long clip are read.
-    public func duration(of clip: CardClip) async throws -> Double {
+    public func duration(of clip: CardFile) async throws -> Double {
         var offset: UInt64 = 0
         for _ in 0..<32 where offset + 8 <= clip.size {
             let head = try await read(clip, at: offset, count: UInt32(min(64, clip.size - offset)))
@@ -152,30 +199,30 @@ extension SonyCamera {
         throw ContentsError.noDuration
     }
 
-    /// Hands over the clip's bytes from `start` on.  Stops between chunks
+    /// Hands over the file's bytes from `start` on.  Stops between chunks
     /// when cancelled; waits while the camera records.
     public func download(
-        _ clip: CardClip, from start: UInt64 = 0, chunkSize: UInt32 = 4 << 20, into write: (Data) throws -> Void
+        _ file: CardFile, from start: UInt64 = 0, chunkSize: UInt32 = 4 << 20, into write: (Data) throws -> Void
     ) async throws {
         var offset = start
-        while offset < clip.size {
+        while offset < file.size {
             try Task.checkCancellation()
             guard !isRecording else {
                 try await Task.sleep(for: .milliseconds(500))
                 continue
             }
-            let data = try await read(clip, at: offset, count: UInt32(min(UInt64(chunkSize), clip.size - offset)))
+            let data = try await read(file, at: offset, count: UInt32(min(UInt64(chunkSize), file.size - offset)))
             try write(data)
             offset += UInt64(data.count)
         }
     }
 
-    private func read(_ clip: CardClip, at offset: UInt64, count: UInt32) async throws -> Data {
+    private func read(_ file: CardFile, at offset: UInt64, count: UInt32) async throws -> Data {
         guard !isRecording else { throw ContentsError.recording }
-        let isLast = offset + UInt64(count) >= clip.size
+        let isLast = offset + UInt64(count) >= file.size
         let data = try await sendContents(
             PTPCommand(
-                .getContentsData, clip.id, Self.slot << 24 | UInt32(clip.fileID), UInt32(truncatingIfNeeded: offset),
+                .getContentsData, file.id, Self.slot << 24 | UInt32(file.fileID), UInt32(truncatingIfNeeded: offset),
                 UInt32(offset >> 32), count | (isLast ? 1 << 31 : 0)), timeout: .seconds(30))
         guard !data.isEmpty, data.count <= Int(count) else { throw ContentsError.badChunk }
         return data

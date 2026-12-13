@@ -114,10 +114,10 @@ struct CameraRemoteApp: App {
         capture.isShutterInUse = { controls.isUsingShutter }
         capture.isRecallingPreset = { presets.isApplying }
         _presets = State(initialValue: presets)
-        let clips = ClipsModel(cameraModel: camera, capture: capture)
+        let clips = ClipsModel(cameraModel: camera, capture: capture, settings: settings)
         _clips = State(initialValue: clips)
         let mic = MicModel(messages: messages)
-        mic.folder = { clips.folder }
+        mic.folder = { clips.folder(for: .video) }
         _waker = State(initialValue: CameraWaker { camera.state != .noCamera })
         let movie = MovieModel(cameraModel: camera, messages: messages, mic: mic)
         let menu = MenuModel(cameraModel: camera, movie: movie)
@@ -162,7 +162,7 @@ struct CameraRemoteApp: App {
                 PresetMenuItems(context: presetContext, showsShortcuts: true)
             }
         }
-        Window("Clips on the Card", id: ClipsView.windowID) {
+        Window("Photos and Videos on the Card", id: ClipsView.windowID) {
             ClipsView(model: clips)
         }
         Window("A6700 Video Out", id: VideoOut.windowID) {

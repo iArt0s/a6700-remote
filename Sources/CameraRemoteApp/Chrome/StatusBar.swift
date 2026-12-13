@@ -32,6 +32,7 @@ struct StatusBar: View {
                     }
                     .disabled(
                         !camera.canPowerOff || model.isTurningOff || presets.capture.isCapturing || clips.isBusy
+                            || clips.isReadingDetails
                             || presets.presets.isApplying)
                     .help("Turns the camera off; Turn On wakes it over Bluetooth. Leave its power switch ON.")
                 }
@@ -45,8 +46,8 @@ struct StatusBar: View {
                 )
                 .toggleStyle(.button)
                 .help("A window with only the live view, for OBS to capture and pass on as its Virtual Camera")
-                Button("Clips…") { openWindow(id: ClipsView.windowID) }
-                    .help("Choose clips on the card to download")
+                Button("Card…") { openWindow(id: ClipsView.windowID) }
+                    .help("Photos and videos on the card: download or delete them")
                 PresetButton(context: presets)
                 settingsButton
             }

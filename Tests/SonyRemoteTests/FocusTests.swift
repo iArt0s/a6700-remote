@@ -24,6 +24,20 @@ struct FocusTests {
         #expect(SonyCamera.gridCoordinate(0.5, size: 640, frame: fraction) >= 0)
     }
 
+    @Test func tellsAZoneTheCameraKeptFromOneThatMoved() {
+        func zone(_ x: Double, _ y: Double) -> LiveViewFrame {
+            LiveViewFrame(
+                kind: .focus, type: 4, state: .notFocused, centre: LiveViewPoint(x: x, y: y), width: 0.47, height: 0.59)
+        }
+        let centred = zone(0.5, 0.5)
+        let higher = LiveViewPoint(x: 0.5, y: 0.32)
+        // As the A6700 does in Zone: the frame stays centred.
+        #expect(SonyCamera.ignoredMove(of: centred, to: higher, after: zone(0.5, 0.5)))
+        #expect(!SonyCamera.ignoredMove(of: centred, to: higher, after: zone(0.5, 0.33)))
+        // A click on the frame's own centre asks for no move to see.
+        #expect(!SonyCamera.ignoredMove(of: centred, to: LiveViewPoint(x: 0.51, y: 0.5), after: centred))
+    }
+
     @Test func sendsOnlyTheKnownFocusSteps() async throws {
         let transport = FakeTransport()
         let camera = SonyCamera(name: "A6700", transport: transport)

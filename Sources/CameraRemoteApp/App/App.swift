@@ -127,6 +127,7 @@ struct CameraRemoteApp: App {
         let review = ReviewModel()
         let liveView = LiveViewModel()
         _liveView = State(initialValue: liveView)
+        controls.currentFrames = { liveView.cameraFrames }
         menu.moveAFPoint = { x, y, camera in
             controls.moveAFPoint(x: x, y: y, frames: liveView.cameraFrames, on: camera)
         }

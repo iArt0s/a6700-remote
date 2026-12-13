@@ -20,6 +20,8 @@ final class CameraControls {
     /// Whether a capture is running: it owns the shutter, so autofocus and
     /// zoom wait.  Set by the app.
     @ObservationIgnored var isCapturing: @MainActor () -> Bool = { false }
+    /// The AF frames the live view shows now.  Set by the app.
+    @ObservationIgnored var currentFrames: @MainActor () -> [LiveViewFrame] = { [] }
 
     /// Values asked for that the camera hasn't reported yet.
     private var pending: [SonyPropertyCode: PTPValue] = [:]
@@ -209,6 +211,7 @@ final class CameraControls {
                 if try await camera.moveAFPoint(to: point, keepingInside: frame) != nil {
                     messages.post(.info, "Focus area set to Spot so the AF point can move.")
                 }
+                self.reportIfZoneStays(frame, movedTo: point, on: camera)
                 if camera.focusesContinuously { return }
                 if try await camera.focusOnce() == .noFocus {
                     messages.post(.warning, "Couldn't focus there — try a spot with more contrast.")
@@ -229,6 +232,24 @@ final class CameraControls {
             if try await camera.moveAFPoint(to: point, keepingInside: frame) != nil {
                 messages.post(.info, "Focus area set to Spot so the AF point can move.")
             }
+            self.reportIfZoneStays(frame, movedTo: point, on: camera)
+        }
+    }
+
+    /// The A6700 takes an AF point in Zone without an error but keeps the
+    /// zone where it is, so a click would seem to do nothing: once the live
+    /// view has had time to show the move, say why it didn't happen.
+    private func reportIfZoneStays(_ frame: LiveViewFrame?, movedTo point: LiveViewPoint, on camera: SonyCamera) {
+        guard camera.isZoneArea, let frame else { return }
+        Task { [messages] in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard camera.isZoneArea, let after = currentFrames().first(where: { $0.kind == .focus }),
+                SonyCamera.ignoredMove(of: frame, to: point, after: after)
+            else { return }
+            messages.post(
+                .info,
+                "The camera doesn't move the Zone over USB. Move it with the camera's own controls, "
+                    + "or choose Spot or Wide under Focus → Area.")
         }
     }
 

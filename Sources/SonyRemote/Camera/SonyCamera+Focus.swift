@@ -66,6 +66,23 @@ extension SonyCamera {
         return FocusAreaValue.replacement(for: area) == nil
     }
 
+    /// Whether the focus area is Zone or Tracking: Zone, whose frame the
+    /// A6700 keeps centred whatever AF point is sent (docs/HARDWARE_NOTES.md).
+    public var isZoneArea: Bool {
+        guard let area = properties[.focusArea]?.currentValue.bitPattern else { return false }
+        return FocusAreaValue.zones.contains(area)
+    }
+
+    /// Whether the camera ignored a move of the AF frame `before` to
+    /// `target`: the move was far enough to see, yet the frame it shows
+    /// `after` it sits where it was.
+    public nonisolated static func ignoredMove(
+        of before: LiveViewFrame, to target: LiveViewPoint, after: LiveViewFrame
+    ) -> Bool {
+        func distance(_ a: LiveViewPoint, _ b: LiveViewPoint) -> Double { max(abs(a.x - b.x), abs(a.y - b.y)) }
+        return distance(target, before.centre) > 0.03 && distance(after.centre, before.centre) < 0.005
+    }
+
     /// Focuses once, as a half press does, and lets go.  Like the camera,
     /// it doesn't autofocus in MF (throws `SonyCameraError.manualFocus`):
     /// focus there is the user's.
@@ -229,6 +246,8 @@ enum FocusAreaValue {
     /// Wide and Center Fix to Spot M, their tracking versions to Tracking:
     /// Spot M, so tracking stays on.
     private static let replacements: [UInt64: UInt64] = [0x001: 0x102, 0x003: 0x102, 0x201: 0x205, 0x203: 0x205]
+    /// Zone and Tracking: Zone.
+    static let zones: Set<UInt64> = [0x002, 0x202]
 
     /// The area to switch to before moving the AF point, or nil if `area`'s
     /// frame moves (Zone, the spots and their tracking versions).

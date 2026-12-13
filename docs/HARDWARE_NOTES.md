@@ -113,6 +113,11 @@ Verified with `camera-remote-cli frames`, `focus-at` and `magnify`.
 - **Live-view AF frames** (focus-info block of `GetObject 0xFFFFC002`): one frame in Spot modes;
   sizes in grid units, height first: Spot S 38 × 38, Spot L 82 × 98, Zone 238 × 302 (centred) — the
   camera draws these frames wider than tall, so the 4th word is the width (confirmed visually).
+- **Zone doesn't move** (checked 2026-12-06, movie mode, AF-C, firmware 2.00): `0xD2DC` at
+  (0.5, 0.32) and (0.3, 0.3) was accepted, yet the Zone frame stayed at (320, 240), 302 × 283.
+  `0xE079` (AF Area Position for AF-C) is not among the A6700's properties. So in Zone the app
+  sends the point as before and, when the frame stays, says the zone moves only on the camera.
+  Not checked: Zone in photo mode or AF-S.
 - **Focus magnifier** `0xD254`: entering with `ratio | 0xFFFFFFFF`, then `ratio | x<<16 | y`, worked:
   ×6.1 at (0.3, 0.4) read back `0x3D_00C0_00C0` = (192, 192). While magnified the live view is the
   **magnified crop at 1024×680** with real sensor detail and no AF frames; `0xFFFFFFFF` exits.

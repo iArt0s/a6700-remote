@@ -44,6 +44,24 @@ final class LiveViewModel {
     /// a second, so the readout holds steady instead of flickering 30/31.
     private(set) var framesPerSecond = 0
 
+    /// What shows the live view.
+    enum Viewer { case mainWindow, cameraMenu, videoOut }
+    @ObservationIgnored private var viewers: Set<Viewer> = []
+    /// Nobody is looking: no frames are asked of the camera.
+    @ObservationIgnored private var isPaused = false
+    @ObservationIgnored private var pausing: Task<Void, Never>?
+    /// Passing over the window with another shouldn't stop the picture.
+    private static let pauseDelay: Duration = .seconds(3)
+    private static let pausedCheckInterval: Duration = .milliseconds(100)
+
+    /// Streams even when no window showing it can be seen.
+    var keepsRunning: Bool {
+        didSet {
+            UserDefaults.standard.set(keepsRunning, forKey: Keys.keepsRunning)
+            updatePause()
+        }
+    }
+
     var showsGrid: Bool {
         didSet { UserDefaults.standard.set(showsGrid, forKey: Keys.showsGrid) }
     }
@@ -96,6 +114,7 @@ final class LiveViewModel {
     nonisolated private static let overlayMaximumPixels = 2048
 
     private enum Keys {
+        static let keepsRunning = "camera-remote.liveView.keepsRunning.v1"
         static let showsGrid = "camera-remote.liveView.showsGrid.v1"
         static let showsCrosshair = "camera-remote.liveView.showsCrosshair.v1"
         static let showsHistogram = "camera-remote.liveView.showsHistogram.v1"
@@ -110,6 +129,7 @@ final class LiveViewModel {
 
     init() {
         let defaults = UserDefaults.standard
+        keepsRunning = defaults.bool(forKey: Keys.keepsRunning)
         showsGrid = defaults.bool(forKey: Keys.showsGrid)
         showsCrosshair = defaults.bool(forKey: Keys.showsCrosshair)
         showsHistogram = defaults.object(forKey: Keys.showsHistogram) as? Bool ?? true
@@ -131,6 +151,39 @@ final class LiveViewModel {
 
     // MARK: - Streaming
 
+    func setWatched(_ isWatched: Bool, by viewer: Viewer) {
+        if isWatched { viewers.insert(viewer) } else { viewers.remove(viewer) }
+        updatePause()
+    }
+
+    private func updatePause() {
+        if keepsRunning || !viewers.isEmpty {
+            pausing?.cancel()
+            pausing = nil
+            if isPaused { Log.liveView.notice("live view resumed") }
+            isPaused = false
+        } else if !isPaused, pausing == nil {
+            pausing = Task {
+                try? await Task.sleep(for: Self.pauseDelay)
+                guard !Task.isCancelled else { return }
+                pausing = nil
+                isPaused = true
+                Log.liveView.notice("live view paused: no window shows it")
+            }
+        }
+    }
+
+    /// Waits while paused.  The last picture stays, so it doesn't blink when
+    /// the window is seen again; what's read off it doesn't.
+    private func waitWhilePaused() async throws {
+        guard isPaused else { return }
+        resetHistogram()
+        frameRate.reset()
+        cameraFrames = []
+        framesPerSecond = 0
+        while isPaused { try await Task.sleep(for: Self.pausedCheckInterval) }
+    }
+
     /// Streams until the calling task is cancelled or the camera's session
     /// ends.  Errors that leave the session up (the camera busy mid-capture,
     /// an unreadable frame) are logged and retried.
@@ -138,6 +191,8 @@ final class LiveViewModel {
         defer { clearFrame() }
         while !Task.isCancelled, camera.isConnected {
             do {
+                try await waitWhilePaused()
+                guard camera.isConnected else { return }
                 guard let liveImage = try await camera.liveViewImage() else {
                     // Between frames the camera answers "not ready".
                     updateFrameRate()

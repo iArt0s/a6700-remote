@@ -25,7 +25,11 @@ struct MenuView: View {
         }
         .frame(minWidth: 760, minHeight: 700)
         .preferredColorScheme(.dark)
-        .task { await model.run() }
+        .background(
+            WindowWatcher {
+                model.windowChanged($0)
+                liveView.setWatched($0.isSeen, by: .cameraMenu)
+            })
     }
 
     private var screen: some View {

@@ -23,6 +23,7 @@ beside the video, and turning the camera on and off without touching it. Free, n
 | **Microphone** | Records a Mac microphone while video records: a lossless 32-bit WAV at the microphone's own rate, in the clips' folder, named by date and time |
 | **Photos** | *Save to*: each photo to the Mac and the card, or to the card only |
 | **Video Out** | A window with the bare live view, for OBS to capture (*macOS Screen Capture → Window Capture*) and pass on to other apps as its Virtual Camera. Live-view quality, no sound |
+| **Keep Live** | Off, the live view pauses a few seconds after its window is covered or minimised; on, or with Video Out open, it keeps running |
 | **Power** | *Turn Off* by command, *Turn On* over Bluetooth |
 | **Safety** | Mode, presets and power are blocked while recording; quitting asks first; lost connections are logged with battery and heat |
 

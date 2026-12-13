@@ -21,6 +21,12 @@ final class MenuModel {
     /// Presses wait here, so quick ones keep their order.
     @ObservationIgnored private var queue: [Action] = []
 
+    @ObservationIgnored private var running: Task<Void, Never>?
+    /// The last run, which a new one waits for.
+    @ObservationIgnored private var lastRun: Task<Void, Never>?
+    /// Covered, the window has nothing to show: no pictures are read.
+    @ObservationIgnored private var isSeen = false
+
     private enum Action {
         case key(SonyCamera.RemoteKey)
         case dial(SonyCamera.RemoteDial, clockwise: Bool)
@@ -182,17 +188,35 @@ final class MenuModel {
         }
     }
 
-    /// Runs while the window is shown: one loop does both the presses and
+    func windowChanged(_ window: WindowState) {
+        isSeen = window.isSeen
+        if window.isOpen, running == nil {
+            let previous = lastRun
+            let run = Task {
+                await previous?.value
+                await run()
+            }
+            running = run
+            lastRun = run
+        } else if !window.isOpen {
+            running?.cancel()
+            running = nil
+        }
+    }
+
+    /// Runs while the window is open: one loop does both the presses and
     /// the pictures, so they never overlap.
-    func run() async {
+    private func run() async {
+        guard !Task.isCancelled else { return }
         isOpen = true
+        Log.ptp.notice("menu window: reading the camera's screen")
         var active: SonyCamera?
         while !Task.isCancelled {
             if blocked != nil {
                 queue = []
                 image = nil
                 if blocked != "Busy with the camera…" { active = nil }
-            } else if let camera {
+            } else if let camera, isSeen || !queue.isEmpty {
                 do {
                     if active !== camera { try await camera.beginScreen() }
                     active = camera
@@ -223,14 +247,15 @@ final class MenuModel {
                 try? await Task.sleep(for: .milliseconds(30))
             }
         }
+        Log.ptp.notice("menu window: stopped")
         queue = []
         image = nil
         // `run` was cancelled: cleaning up in a task of its own. Open until done.
         let camera = camera
-        Task {
+        await Task {
             if let camera, !movie.isBusy { await camera.endScreen() }
             isOpen = false
-        }
+        }.value
     }
 
     private static func decode(_ png: Data) -> CGImage? {

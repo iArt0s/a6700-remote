@@ -93,6 +93,10 @@ struct LiveViewToolbar: View {
             } else if review.isShown {
                 ReviewMeasurements(review: review)
             } else {
+                Toggle(isOn: $liveView.keepsRunning) { Label("Keep Live", systemImage: "video") }
+                    .help(
+                        "Off: the live view pauses when its window is covered or minimised, to spare the camera. "
+                            + "On: it keeps running. With Video Out open it always runs.")
                 FrameRate(liveView: liveView)
             }
         }

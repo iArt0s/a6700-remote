@@ -60,6 +60,7 @@ struct ContentView: View {
             MessageBar(capture: capture, messages: messages)
         }
         .background(Theme.background)
+        .background(WindowWatcher { liveView.setWatched($0.isSeen, by: .mainWindow) })
         .preferredColorScheme(.dark)
         .presetDialogs(presets)
         .onChange(of: camera.state == .connected && camera.camera?.isRecording == true, initial: true) { old, new in

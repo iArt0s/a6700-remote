@@ -210,7 +210,11 @@ public final class SoundMerge: @unchecked Sendable {
 
 /// The microphone's sound as the clip hears it: 48 kHz stereo, shifted by
 /// the offset, stretched by the drift, silence where there is none.
-final class MicSound {
+///
+/// One merge uses it from one task. `@unchecked Sendable` only because
+/// newer SDKs mark AVAudioConverter's input block `@Sendable`, though the
+/// converter calls it synchronously inside `convert`.
+final class MicSound: @unchecked Sendable {
     private let file: AVAudioFile
     private let converter: AVAudioConverter?
     private let input: AVAudioPCMBuffer

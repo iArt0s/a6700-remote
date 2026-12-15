@@ -43,3 +43,25 @@ public enum MicFile {
         return url
     }
 }
+
+extension MicFile {
+    /// When a microphone file started, from its name, as a wall clock read
+    /// in UTC so it compares with `ClipFile.date(fromName:)`.
+    public static func date(fromName name: String) -> Date? {
+        guard name.hasSuffix(".wav"), name.contains("_mic") else { return nil }
+        return NameDate.parse(name)
+    }
+}
+
+/// The `yyyy-MM-dd_HH-mm-ss` both kinds of file names start with.
+enum NameDate {
+    static func parse(_ name: String) -> Date? {
+        let prefix = name.prefix(19)
+        guard prefix.count == 19 else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
+        return formatter.date(from: String(prefix))
+    }
+}

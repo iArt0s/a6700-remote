@@ -5,6 +5,7 @@ import SwiftUI
 /// and which to download or delete.
 struct ClipsView: View {
     @Bindable var model: ClipsModel
+    var micSound: MicSoundModel
     @State private var confirmsDelete = false
 
     static let windowID = "clips"
@@ -41,6 +42,10 @@ struct ClipsView: View {
                     row(item)
                 }
             }
+            if model.kind == .video {
+                Divider()
+                MicSoundSection(model: micSound)
+            }
             Divider()
             HStack {
                 Button(model.selection.count == items.count ? "Select None" : "Select All") {
@@ -49,6 +54,10 @@ struct ClipsView: View {
                 .disabled(items.isEmpty || model.isDownloading || model.isDeleting)
                 Text(model.message ?? (items.isEmpty ? "" : model.blocked ?? "")).foregroundStyle(.secondary)
                 Spacer()
+                if model.kind == .video {
+                    Toggle("Replace sound with mic", isOn: $model.replacesSound)
+                        .help("After each clip downloads, makes a copy with the microphone's sound beside it")
+                }
                 if model.kind == .photo, model.hasRAWAndJPEG {
                     Toggle("JPEG only", isOn: $model.jpegOnly)
                         .disabled(model.isBusy)

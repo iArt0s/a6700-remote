@@ -21,6 +21,7 @@ beside the video, and turning the camera on and off without touching it. Free, n
 | **Focus** | Click the live view or use the arrow keys to move the AF point; when the camera locks the focus area, the app says so |
 | **S-Log** | Log Shooting on and off from the Video section, through the camera's menu |
 | **Microphone** | Records a Mac microphone while video records: a lossless 32-bit WAV at the microphone's own rate, in the clips' folder, named by date and time |
+| **Microphone sound** | Makes `<clip>_mic.MP4` beside a downloaded clip: the microphone's WAV as its only sound (24-bit), lined up by comparing it with the camera's sound, clock drift corrected. The picture, Sony's metadata track (lens, gyro) and its XML are kept byte for byte; the original isn't touched. In the Export window (Card…): *Add Clips…* under Microphone sound, or *Replace sound with mic* to do it after each download. A clip it isn't sure about waits for an offset typed by hand |
 | **Photos** | *Save to*: each photo to the Mac and the card, or to the card only |
 | **Video Out** | A window with the bare live view, for OBS to capture (*macOS Screen Capture → Window Capture*) and pass on to other apps as its Virtual Camera. Live-view quality, no sound |
 | **Keep Live** | Off, the live view pauses a few seconds after its window is covered or minimised; on, or with Video Out open, it keeps running |
@@ -33,12 +34,14 @@ On one camera only: an A6700 on macOS 27 (Apple silicon), with a Viltrox 16mm
 F1.8, in November 2026. Recording, the clip list, downloading and the power
 cycle were checked on the camera, and in December 2026 clicking to focus in
 the Camera Menu, the microphone recording, *Card only* photos, deleting a
-clip from the card and Video Out through OBS's Virtual Camera; the logic
+clip from the card, Video Out through OBS's Virtual Camera, and replacing a
+clip's sound with the microphone's on two recorded pairs (one of 4.8 GB, in
+sync within a millisecond); the logic
 has automated tests.
 
 Not working or not checked: the aperture couldn't be set with that lens;
 S&Q; the S-Log switch and picture profiles; saving to and recalling the
-camera's memory slots; the microphone's sync with the video; clips over 4 GB; waking the camera with its
+camera's memory slots; clips over 4 GB; waking the camera with its
 power switch at OFF (it wakes only partly). **Other cameras are untested.**
 
 ## Setup

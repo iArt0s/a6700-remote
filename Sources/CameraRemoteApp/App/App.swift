@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var camera: CameraModel?
     /// Set with `capture`; its file is closed before quitting.
     var mic: MicModel?
+    /// Set with `capture`; a copy being made is stopped before quitting.
+    var micSound: MicSoundModel?
 
     override init() {
         // A bare Swift Package executable has no bundle name, so AppKit would
@@ -37,11 +39,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// mid-transfer would leave its files only on the card.  Then the
     /// camera's dials are handed back, so the camera works on its own again.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard capture?.isCapturing == true || camera?.state == .connected || mic?.isRecording == true
+        guard
+            capture?.isCapturing == true || camera?.state == .connected || mic?.isRecording == true
+                || micSound?.isMerging == true
         else { return .terminateNow }
         let recording = camera?.camera.flatMap { $0.isConnected && $0.isRecording ? $0 : nil }
         if recording != nil, !Self.confirmsStopping() { return .terminateCancel }
+        if micSound?.isMerging == true, !Self.confirmsStoppingCopy() { return .terminateCancel }
         Task {
+            await micSound?.stopAndWait()
             if let recording {
                 do {
                     try await recording.setRecording(false)
@@ -64,6 +70,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.messageText = "The camera is recording."
         alert.informativeText = "Stop recording and quit?"
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Stop and Quit")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    private static func confirmsStoppingCopy() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "A copy with the microphone's sound is being made."
+        alert.informativeText = "Stop it and quit? Its unfinished file is removed; the original clip stays as it is."
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Stop and Quit")
         return alert.runModal() == .alertSecondButtonReturn
@@ -96,6 +111,7 @@ struct CameraRemoteApp: App {
     @State private var clips: ClipsModel
     @State private var menu: MenuModel
     @State private var videoOut = VideoOut()
+    @State private var micSound: MicSoundModel
 
     init() {
         let messages = MessageLog()
@@ -118,6 +134,10 @@ struct CameraRemoteApp: App {
         _clips = State(initialValue: clips)
         let mic = MicModel(messages: messages)
         mic.folder = { clips.folder(for: .video) }
+        let micSound = MicSoundModel(messages: messages)
+        micSound.micFolders = { [clips.folder(for: .video)] }
+        clips.onClipDownloaded = { micSound.add([$0], automatic: true) }
+        _micSound = State(initialValue: micSound)
         _waker = State(initialValue: CameraWaker { camera.state != .noCamera })
         let movie = MovieModel(cameraModel: camera, messages: messages, mic: mic)
         let menu = MenuModel(cameraModel: camera, movie: movie)
@@ -153,6 +173,7 @@ struct CameraRemoteApp: App {
                 appDelegate.capture = capture
                 appDelegate.camera = camera
                 appDelegate.mic = movie.mic
+                appDelegate.micSound = micSound
                 keyboardShortcuts.install()
             }
         }
@@ -162,8 +183,8 @@ struct CameraRemoteApp: App {
                 PresetMenuItems(context: presetContext, showsShortcuts: true)
             }
         }
-        Window("Photos and Videos on the Card", id: ClipsView.windowID) {
-            ClipsView(model: clips)
+        Window("Export", id: ClipsView.windowID) {
+            ClipsView(model: clips, micSound: micSound)
         }
         Window("A6700 Video Out", id: VideoOut.windowID) {
             VideoOutView(liveView: liveView, videoOut: videoOut)

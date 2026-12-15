@@ -42,6 +42,12 @@ final class ClipsModel {
     private(set) var isDeleting = false
     private(set) var message: String?
     var selection: Set<CardItem.ID> = []
+    /// After a clip downloads, make a copy with the microphone's sound.
+    var replacesSound: Bool {
+        didSet { UserDefaults.standard.set(replacesSound, forKey: Self.replacesSoundKey) }
+    }
+    /// Gets each clip downloaded while `replacesSound` is on.
+    @ObservationIgnored var onClipDownloaded: (URL) -> Void = { _ in }
     private var folders: [CardItem.Kind: URL] = [:]
 
     @ObservationIgnored private let cameraModel: CameraModel
@@ -51,6 +57,7 @@ final class ClipsModel {
     @ObservationIgnored private var details: Task<Void, Never>?
     private static let kindKey = "camera-remote.clips.kind.v1"
     private static let jpegOnlyKey = "camera-remote.clips.jpegOnly.v1"
+    private static let replacesSoundKey = "camera-remote.clips.replaceSound.v1"
     private static let folderKeys: [CardItem.Kind: String] = [
         .video: "camera-remote.clips.folder.v1", .photo: "camera-remote.clips.photoFolder.v1",
     ]
@@ -64,6 +71,7 @@ final class ClipsModel {
         let defaults = UserDefaults.standard
         kind = defaults.string(forKey: Self.kindKey).flatMap(CardItem.Kind.init(rawValue:)) ?? .video
         jpegOnly = defaults.bool(forKey: Self.jpegOnlyKey)
+        replacesSound = defaults.bool(forKey: Self.replacesSoundKey)
         for (kind, key) in Self.folderKeys {
             folders[kind] = defaults.string(forKey: key).map { URL(fileURLWithPath: $0, isDirectory: true) }
         }
@@ -187,6 +195,9 @@ final class ClipsModel {
                     try await download(item, from: camera)
                     progress[item.id] = nil
                     refreshDownloaded()
+                    if item.kind == .video, replacesSound {
+                        for file in wanted(item) { onClipDownloaded(self.file(for: file).destination) }
+                    }
                 } catch is CancellationError {
                     message = "Stopped. Download again to go on from here."
                     return

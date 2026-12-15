@@ -51,3 +51,8 @@ public struct ClipFile: Sendable {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? UInt64
     }
 }
+
+extension ClipFile {
+    /// The camera's clock when a downloaded clip was made, from its name.
+    public static func date(fromName name: String) -> Date? { NameDate.parse(name) }
+}

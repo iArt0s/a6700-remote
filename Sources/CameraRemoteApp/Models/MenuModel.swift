@@ -192,12 +192,12 @@ final class MenuModel {
         isSeen = window.isSeen
         if window.isOpen, running == nil {
             let previous = lastRun
-            let run = Task {
+            let task = Task {
                 await previous?.value
-                await run()
+                await self.run()
             }
-            running = run
-            lastRun = run
+            running = task
+            lastRun = task
         } else if !window.isOpen {
             running?.cancel()
             running = nil

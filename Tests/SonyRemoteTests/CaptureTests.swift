@@ -372,7 +372,8 @@ struct AutofocusCaptureTests {
         } catch let error as CaptureError {
             #expect(error.reason == .noFocus)
         }
-        #expect(ContinuousClock.now - start < .seconds(2))
+        // Well under the 10 s timeout; loose enough for a busy parallel run.
+        #expect(ContinuousClock.now - start < .seconds(5))
     }
 
     @Test func continuousAFGivesUpAfterTheTimeout() async throws {

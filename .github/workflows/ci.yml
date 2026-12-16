@@ -31,4 +31,5 @@ jobs:
         run: swift build
 
       - name: Test
+        timeout-minutes: 20
         run: swift test

@@ -60,12 +60,12 @@ enum MP4Fixture {
         let frames = sound.count / perFrame
         for frame in 0..<frames {
             let time = CMTime(value: CMTimeValue(frame), timescale: frameRate)
-            try await ready(video)
+            try await ready(video, of: writer)
             pixels.append(try picture(shade: UInt8(frame * 9 % 256)), withPresentationTime: time)
-            try await ready(audio)
+            try await ready(audio, of: writer)
             audio.append(try soundBuffer(Array(sound[frame * perFrame..<(frame + 1) * perFrame]), at: frame * perFrame))
             if let metadata {
-                try await ready(metadata.assetWriterInput)
+                try await ready(metadata.assetWriterInput, of: writer)
                 let item = AVMutableMetadataItem()
                 item.identifier = AVMetadataIdentifier("mdta/local.test.frame")
                 item.dataType = kCMMetadataBaseDataType_UTF8 as String
@@ -79,16 +79,55 @@ enum MP4Fixture {
         video.markAsFinished()
         audio.markAsFinished()
         metadata?.assetWriterInput.markAsFinished()
-        await writer.finishWriting()
-        if writer.status != .completed { throw writer.error! }
+        try await finish(writer)
         return url
     }
 
-    private static func ready(_ input: AVAssetWriterInput) async throws {
+    enum Stalled: Error, CustomStringConvertible {
+        case input(AVAssetWriter.Status), finishing(AVAssetWriter.Status)
+        var description: String {
+            switch self {
+            case .input(let status): "writer input never became ready (writer status \(status.rawValue))"
+            case .finishing(let status): "writer never finished (writer status \(status.rawValue))"
+            }
+        }
+    }
+
+    private static func ready(_ input: AVAssetWriterInput, of writer: AVAssetWriter) async throws {
         let limit = ContinuousClock.now + .seconds(10)
         while !input.isReadyForMoreMediaData {
-            guard ContinuousClock.now < limit else { throw CancellationError() }
+            if writer.status == .failed { throw writer.error ?? Stalled.input(.failed) }
+            guard ContinuousClock.now < limit else { throw Stalled.input(writer.status) }
             try await Task.sleep(for: .milliseconds(1))
+        }
+    }
+
+    /// Some machines (CI's virtual Macs) may never call the writer back, so
+    /// the wait has a limit rather than hanging the whole test run.
+    private static func finish(_ writer: AVAssetWriter) async throws {
+        let once = Once()
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            writer.finishWriting {
+                once.run {
+                    if writer.status == .completed { done.resume() }
+                    else { done.resume(throwing: writer.error ?? Stalled.finishing(writer.status)) }
+                }
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
+                once.run { done.resume(throwing: Stalled.finishing(writer.status)) }
+            }
+        }
+    }
+
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+        func run(_ body: () -> Void) {
+            lock.lock()
+            defer { lock.unlock() }
+            guard !done else { return }
+            done = true
+            body()
         }
     }
 

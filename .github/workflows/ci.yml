@@ -32,4 +32,4 @@ jobs:
 
       - name: Test
         timeout-minutes: 20
-        run: swift test
+        run: swift test --no-parallel

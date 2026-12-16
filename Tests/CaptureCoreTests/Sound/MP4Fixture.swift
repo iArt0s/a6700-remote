@@ -106,17 +106,25 @@ enum MP4Fixture {
     /// the wait has a limit rather than hanging the whole test run.
     private static func finish(_ writer: AVAssetWriter) async throws {
         let once = Once()
+        let box = WriterBox(writer)
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
-            writer.finishWriting {
+            box.writer.finishWriting {
                 once.run {
-                    if writer.status == .completed { done.resume() }
-                    else { done.resume(throwing: writer.error ?? Stalled.finishing(writer.status)) }
+                    let status = box.writer.status
+                    if status == .completed { done.resume() }
+                    else { done.resume(throwing: box.writer.error ?? Stalled.finishing(status)) }
                 }
             }
             DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
-                once.run { done.resume(throwing: Stalled.finishing(writer.status)) }
+                once.run { done.resume(throwing: Stalled.finishing(box.writer.status)) }
             }
         }
+    }
+
+    /// The writer's status and error are safe to read from any thread.
+    private final class WriterBox: @unchecked Sendable {
+        let writer: AVAssetWriter
+        init(_ writer: AVAssetWriter) { self.writer = writer }
     }
 
     private final class Once: @unchecked Sendable {
